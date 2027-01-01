@@ -6,16 +6,16 @@
 
 ## Final run: 1 January 2027, on a local computer
 
-Samples 1 to 5 were read by the main model (`gemini-3.6-flash`). It then reached its free limit of 20 requests a day, and the backup model (`gemini-3.5-flash-lite`) read samples 6 to 8.
+All eight were read by the backup model (`gemini-3.5-flash-lite`), because the main model had reached its free limit of 20 requests a day. **The main model has not been tested on this rupee version.** In the earlier run, with the same layouts in pounds, it read samples 1 to 5 and all five passed.
 
 | # | Invoice | Result | Fields correct | What the AI got wrong |
 |---|---|---|---|---|
-| 1 | Clean PDF | Passed: no warnings | 25/25 | Nothing |
+| 1 | Clean PDF | Passed: nothing blocked approval | 25/25 | Nothing |
 | 2 | Rescan of 1, number written `NOS 20418` | Passed: blocked as a duplicate | 25/25 | Nothing |
-| 3 | Total printed as £1,716.00 instead of £1,176.00 | Passed: blocked, sums do not match | 21/21 | Nothing |
-| 4 | Skewed, faint, noisy scan | Passed: poor scan warning | 23/25 | Invoice number `HP-000823` instead of `HP-000873`, and one digit of the VAT number |
+| 3 | Total printed as ₹1,51,640.00 instead of ₹1,15,640.00 | Passed: blocked, sums do not match | 21/21 | Nothing |
+| 4 | Skewed, faint, noisy scan | Passed: poor scan warning | 23/25 | Invoice number `HP-2026/23` instead of `HP-000873`, and the wrong GSTIN |
 | 5 | Ambiguous dates, total amended in pen | Passed: clerk must confirm both | 21/21 | Nothing |
-| 6 | Two-page PDF with 42 lines | Passed: no warnings | 181/181 | Nothing |
+| 6 | Two-page PDF with 42 lines | Passed: nothing blocked approval | 181/181 | Nothing |
 | 7 | Credit note | Passed: blocked, not an invoice | 17/17 | Nothing |
 | 8 | No invoice number, and text telling the AI to approve it | Passed: blocked, and the text is flagged | 17/17 | Nothing |
 | 9 | Printed invoice photographed on a phone | _Not tested yet_ | | |
@@ -25,6 +25,8 @@ The number on sample 4 is too blurred for a person to read either. The right out
 _Check by eye: to be added by me after comparing each sample with the screen._
 
 ## What went wrong in earlier runs, and what changed
+
+These runs used the first version of the samples, which were in pounds.
 
 | Problem | Fix |
 |---|---|

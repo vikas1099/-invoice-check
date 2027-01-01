@@ -18,7 +18,7 @@ The questions I would still ask, and what each answer would change, are in [Ques
 
 ## Assumptions I made
 
-- UK council: pounds, and day-first dates.
+- Indian council: rupees, GST and day-first dates. The brief does not name a country.
 - PDF, JPG and PNG, one invoice per file, up to 4 MB.
 - One clerk's decision is enough, and this tool does not make payments.
 - Payment history starts empty. Duplicates are only found among invoices uploaded here.
@@ -56,7 +56,7 @@ To deploy, import the repo into Vercel, add a Neon database, and set `GEMINI_API
 | Line, subtotal or total sums do not match | A date such as 07/12/2026 could be read two ways |
 | Date is invalid or in the future, or due date is before invoice date | Handwritten or amended values |
 | Credit note, statement, or several invoices in one file | The clerk changed the vendor, number or total |
-| **Duplicate:** same file, or same supplier and number | Possible duplicate, or a currency other than GBP |
+| **Duplicate:** same file, or same supplier and number | Possible duplicate, or a currency other than INR |
 | | Poor scan, or text aimed at AI systems |
 
 Every approval also needs the clerk to confirm they compared the vendor, number and total with the document.
@@ -76,6 +76,7 @@ Every approval also needs the clerk to confirm they compared the vendor, number 
 - The main model allowed 20 free requests a day when I tested it. After that the backup model does the reading, and it made more mistakes on the poor scan.
 - Warnings about poor scans and planted instructions depend on the AI noticing them.
 - No login, so the history shows what was done but not who did it. Visitors to the demo share one history and can open each other's uploads.
+- If a supplier restarts its invoice numbers each year, a repeated number is blocked as a duplicate. Wrongly stopping an invoice is safer than paying twice.
 - Invoices with a discount on individual lines are blocked, because quantity x price will not match the amount.
 - The checks load all invoices each time, and files sit in the database. Both are fine for a demo, not for years of records.
 - Google may use free-tier content to improve its products. Real invoices would need a paid tier and a data protection review.

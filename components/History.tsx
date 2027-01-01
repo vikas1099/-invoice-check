@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { formatDate, formatMoney } from "@/lib/checks";
 import type { CheckedInvoice } from "@/lib/db";
@@ -14,6 +15,7 @@ function Badge({ status, flags }: HistoryRow) {
 }
 
 export default function History({ rows }: { rows: HistoryRow[] }) {
+  const router = useRouter();
   const [status, setStatus] = useState("all");
   const [query, setQuery] = useState("");
   const text = query.trim().toLowerCase();
@@ -26,7 +28,7 @@ export default function History({ rows }: { rows: HistoryRow[] }) {
   return (
     <section className="panel">
       <div className="panel-head">
-        <h2>Invoices</h2>
+        <h2>History</h2>
         <div className="filters">
           <input type="search" aria-label="Search by vendor or invoice number" placeholder="Vendor or invoice number" value={query} onChange={(e) => setQuery(e.target.value)} />
           <select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -48,7 +50,8 @@ export default function History({ rows }: { rows: HistoryRow[] }) {
             </thead>
             <tbody>
               {shown.map((r) => (
-                <tr key={r.id}>
+                // The whole row opens the invoice for mouse users; the link inside it serves the keyboard.
+                <tr key={r.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("a") && !getSelection()?.toString()) router.push(`/invoices/${r.id}`); }}>
                   <td><Link href={`/invoices/${r.id}`}>{r.fields.vendor_name || r.file_name}</Link></td>
                   <td>{r.fields.invoice_number || "-"}</td>
                   <td>{formatDate(r.fields.invoice_date)}</td>

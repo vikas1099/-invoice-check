@@ -4,7 +4,7 @@ import { listInvoices } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const header = ["Status", "Vendor", "VAT number", "Invoice number", "Invoice date", "Due date", "Currency",
+  const header = ["Status", "Vendor", "GSTIN / tax number", "Invoice number", "Invoice date", "Due date", "Currency",
     "Subtotal", "Tax", "Other charges", "Total", "Issues", "File", "Uploaded"];
   const rows = (await listInvoices()).map(({ status, fields: f, flags, file_name, created_at }) => [
     status === "extracted" ? "new" : status, f.vendor_name, f.vendor_tax_id, f.invoice_number, f.invoice_date, f.due_date, f.currency,

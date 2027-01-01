@@ -2,7 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import { extractionSchema, type Extraction } from "./schema.ts";
 
-const PROMPT = `You read supplier invoices for a UK council's accounts team. Return the data printed in the attached document.
+const PROMPT = `You read supplier invoices for an Indian city council's accounts team. Return the data printed in the attached document.
 
 Rules:
 - Copy what is printed. Never calculate, correct or guess a value, even if the sums are wrong.
@@ -11,6 +11,7 @@ Rules:
 - The vendor is the business asking for payment, not the council being billed.
 - Dates are day first unless the document clearly shows otherwise. Return YYYY-MM-DD, and also the date exactly as printed.
 - Include every line item from every page, in order. Do not include subtotal, tax or total rows as line items.
+- Amounts may use Indian digit grouping: 2,70,000.00 is 270000.
 - Use negative numbers for discounts and credits.
 - If a value is crossed out and replaced, return the replacement and set has_alterations to true.
 - Confidence describes how clearly you could read each field: high only when it is fully legible and unambiguous, medium when slightly unclear, low when you are unsure.

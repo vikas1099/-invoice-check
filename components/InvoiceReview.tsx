@@ -26,7 +26,7 @@ const toForm = (f: Fields): Form => ({
 });
 const textOrNull = (value: string) => value.trim() || null;
 function numberOrNull(value: string, label: string) {
-  const clean = value.replace(/[£,\s]/g, "");
+  const clean = value.replace(/[₹£,\s]/g, "");
   if (!clean) return null;
   if (!/^-?(\d+\.?\d*|\.\d+)$/.test(clean)) throw new Error(`${label} must be a number.`);
   return Number(clean);
@@ -65,7 +65,7 @@ export default function InvoiceReview({ initial }: { initial: Invoice }) {
   const [dirty, setDirty] = useState(false);
   const [confirmed, setConfirmed] = useState<string[]>([]);
   const [compared, setCompared] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"" | "save" | "approve" | "review">("");
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
 
   const { flags, status, ai_data: ai } = invoice;
@@ -92,7 +92,7 @@ export default function InvoiceReview({ initial }: { initial: Invoice }) {
     } catch (e) {
       return setMessage({ text: (e as Error).message, error: true });
     }
-    setBusy(true);
+    setBusy(action);
     try {
       const response = await fetch(`/api/invoices/${invoice.id}`, {
         method: "PATCH",
@@ -115,7 +115,7 @@ export default function InvoiceReview({ initial }: { initial: Invoice }) {
     } catch (e) {
       setMessage({ text: (e as Error).message || "Nothing was saved. Please try again.", error: true });
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
@@ -125,7 +125,7 @@ export default function InvoiceReview({ initial }: { initial: Invoice }) {
     return (
       <div className="field" key={field}>
         <label htmlFor={field}>{FIELD_LABELS[field]}</label>
-        <input id={field} value={form[field]} disabled={locked || busy} onChange={(e) => change({ [field]: e.target.value })} {...props} />
+        <input id={field} value={form[field]} disabled={locked || !!busy} onChange={(e) => change({ [field]: e.target.value })} {...props} />
         {edited ? (
           <span className="hint">Edited. AI read: {str(ai[field]) || "nothing"}</span>
         ) : (
@@ -148,8 +148,10 @@ export default function InvoiceReview({ initial }: { initial: Invoice }) {
   return (
     <section className="review" aria-label="Extracted data">
       <div className={`verdict ${verdict.tone}`} role="status">
-        <h1>{verdict.title}</h1>
-        <p>{verdict.text}</p>
+        <div className="verdict-text" key={verdict.title + verdict.text}>
+          <h1>{verdict.title}</h1>
+          <p>{verdict.text}</p>
+        </div>
         {!locked && status === "review" && <p><strong>This invoice is in review.</strong></p>}
       </div>
 
@@ -186,7 +188,7 @@ export default function InvoiceReview({ initial }: { initial: Invoice }) {
           {input("currency", { maxLength: 3 })}
           <div className="field">
             <label htmlFor="document_type">{FIELD_LABELS.document_type}</label>
-            <select id="document_type" value={form.document_type} disabled={locked || busy} onChange={(e) => change({ document_type: e.target.value })}>
+            <select id="document_type" value={form.document_type} disabled={locked || !!busy} onChange={(e) => change({ document_type: e.target.value })}>
               <option value="invoice">Invoice</option>
               <option value="credit_note">Credit note</option>
               <option value="statement">Statement</option>
@@ -211,19 +213,19 @@ export default function InvoiceReview({ initial }: { initial: Invoice }) {
               {form.line_items.map((line, i) => (
                 <tr key={i}>
                   {(["description", "quantity", "unit_price", "amount"] as const).map((key) => (
-                    <td key={key}>
+                    <td key={key} data-label={{ description: "Description", quantity: "Quantity", unit_price: "Unit price", amount: "Amount" }[key]}>
                       <input
                         aria-label={`Line ${i + 1} ${key.replace("_", " ")}`}
                         className={key === "description" ? "" : "num"}
                         value={line[key]}
-                        disabled={locked || busy}
+                        disabled={locked || !!busy}
                         onChange={(e) => changeLine(i, { [key]: e.target.value })}
                       />
                     </td>
                   ))}
                   {!locked && (
                     <td>
-                      <button type="button" className="link" disabled={busy} aria-label={`Remove line ${i + 1}`}
+                      <button type="button" className="link" disabled={!!busy} aria-label={`Remove line ${i + 1}`}
                         onClick={() => change({ line_items: form.line_items.filter((_, j) => j !== i) })}>Remove</button>
                     </td>
                   )}
@@ -233,7 +235,7 @@ export default function InvoiceReview({ initial }: { initial: Invoice }) {
           </table>
         </div>
         {!locked && (
-          <button type="button" className="link" disabled={busy}
+          <button type="button" className="link" disabled={!!busy}
             onClick={() => change({ line_items: [...form.line_items, { description: "", quantity: "", unit_price: "", amount: "" }] })}>
             Add a line
           </button>
@@ -246,7 +248,8 @@ export default function InvoiceReview({ initial }: { initial: Invoice }) {
           {input("total", { inputMode: "decimal" })}
         </div>
 
-        {message && <p className={message.error ? "error" : "success"} role={message.error ? "alert" : "status"}>{message.text}</p>}
+        {message?.error && <p className="error" role="alert">{message.text}</p>}
+        <div role="status">{message && !message.error && <p className="toast success">{message.text}</p>}</div>
 
         {!locked && (
           <div className="decision">
@@ -264,12 +267,12 @@ export default function InvoiceReview({ initial }: { initial: Invoice }) {
             )}
             <div className="actions">
               {dirty ? (
-                <button type="submit" className="button primary" disabled={busy}>Save and check again</button>
+                <button type="submit" className="button primary" disabled={!!busy}>{busy === "save" ? "Checking..." : "Save and check again"}</button>
               ) : (
-                <button type="button" className="button primary" disabled={!canApprove} onClick={() => submit("approve")}>Approve</button>
+                <button type="button" className="button primary" disabled={!canApprove} onClick={() => submit("approve")}>{busy === "approve" ? "Approving..." : "Approve"}</button>
               )}
               {status !== "review" && (
-                <button type="button" className="button" disabled={busy} onClick={() => submit("review")}>Send for review</button>
+                <button type="button" className="button" disabled={!!busy} onClick={() => submit("review")}>{busy === "review" ? "Sending..." : "Send for review"}</button>
               )}
             </div>
           </div>
@@ -282,7 +285,7 @@ export default function InvoiceReview({ initial }: { initial: Invoice }) {
           <li key={event.id}>
             <strong>{EVENT_LABELS[event.action]}</strong>{" "}
             <time dateTime={event.created_at} suppressHydrationWarning>
-              {new Date(event.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
+              {new Date(event.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
             </time>
             {event.details.model && <p>Model: {event.details.model}</p>}
             {event.details.changes?.map((c) => (

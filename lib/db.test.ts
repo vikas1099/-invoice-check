@@ -25,7 +25,7 @@ after(async () => {
 
 const ai = (invoice_number: string, change: Partial<Extraction> = {}): Extraction => ({
   document_type: "invoice", invoice_count: 1, vendor_name: "Northgate Supplies Ltd", vendor_tax_id: null,
-  invoice_number, invoice_date: "2026-12-01", due_date: null, currency: "GBP",
+  invoice_number, invoice_date: "2026-12-01", due_date: null, currency: "INR",
   line_items: [{ description: "Paper", quantity: 1, unit_price: 100, amount: 100 }],
   subtotal: 100, tax: 20, other_charges: null, total: 120,
   invoice_date_printed: "1 December 2026", due_date_printed: null, has_alterations: false, scan_quality: "good", has_instructions: false,

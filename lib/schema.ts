@@ -8,11 +8,11 @@ export const fieldsSchema = z.object({
   document_type: z.enum(["invoice", "credit_note", "statement", "other"]),
   invoice_count: z.number().int().min(0).max(1000).describe("How many separate invoices are in this file"),
   vendor_name: text.describe("The supplier asking for payment, not the customer"),
-  vendor_tax_id: text.describe("Supplier VAT or tax registration number"),
+  vendor_tax_id: text.describe("Supplier GSTIN or other tax registration number, not the buyer's"),
   invoice_number: text.describe("Exactly as printed"),
   invoice_date: isoDate.describe("YYYY-MM-DD"),
   due_date: isoDate.describe("YYYY-MM-DD, only if a due date is printed"),
-  currency: z.string().trim().max(10).nullable().describe("ISO 4217 code, for example GBP"),
+  currency: z.string().trim().max(10).nullable().describe("ISO 4217 code, for example INR"),
   line_items: z
     .array(z.object({ description: text, quantity: money, unit_price: money, amount: money }))
     .max(500),

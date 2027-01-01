@@ -7,7 +7,7 @@ export const FIELD_LABELS: Record<string, string> = {
   document_type: "Document type",
   invoice_count: "Invoices in file",
   vendor_name: "Vendor",
-  vendor_tax_id: "VAT number",
+  vendor_tax_id: "GSTIN / tax number",
   invoice_number: "Invoice number",
   invoice_date: "Invoice date",
   due_date: "Due date",
@@ -19,12 +19,15 @@ export const FIELD_LABELS: Record<string, string> = {
   total: "Total",
 };
 
-export const toPence = (pounds: number) => Math.round(Number((pounds * 100).toFixed(4)));
+/** The council's own currency. Anything else must be confirmed by the clerk. */
+export const HOME_CURRENCY = "INR";
+
+export const toPaise = (amount: number) => Math.round(Number((amount * 100).toFixed(4)));
 
 export function formatMoney(value: number | null, currency: string | null) {
   if (value === null) return "-";
   try {
-    return new Intl.NumberFormat("en-GB", { style: "currency", currency: currency || "GBP" }).format(value);
+    return new Intl.NumberFormat("en-IN", { style: "currency", currency: currency || HOME_CURRENCY }).format(value);
   } catch {
     return `${value.toFixed(2)} ${currency}`; // the currency is not a valid ISO code
   }
@@ -41,7 +44,7 @@ export const vendorKey = (value: string | null) =>
     .replace(/[\u0300-\u036f.'’]/g, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
-    .replace(/ (ltd|limited|plc|llp)$/, "")
+    .replace(/ (pvt |private )?(ltd|limited|plc|llp)$/, "")
     .replace(/ /g, "");
 
 export function isRealDate(value: string | null): value is string {
@@ -52,7 +55,7 @@ export function isRealDate(value: string | null): value is string {
 
 export const formatDate = (value: string | null) =>
   isRealDate(value)
-    ? new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(new Date(value))
+    ? new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeZone: "UTC" }).format(new Date(value))
     : value || "-";
 
 /** 07/12/2026 could be 7 December or 12 July. */
@@ -63,13 +66,13 @@ export function isAmbiguousDate(printed: string | null) {
   return a <= 12 && b <= 12 && a !== b;
 }
 
-const todayInLondon = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
-const differs = (a: number, b: number) => Math.abs(a - b) > 1; // 1p rounding tolerance
+const todayInIndia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+const differs = (a: number, b: number) => Math.abs(a - b) > 1; // 1 paisa rounding tolerance
 
 function checkFields(f: Fields, today: string): Flag[] {
   const flags: Flag[] = [];
   const block = (code: string, message: string) => flags.push({ code, level: "block", message });
-  const show = (pence: number) => formatMoney(pence / 100, f.currency);
+  const show = (paise: number) => formatMoney(paise / 100, f.currency);
 
   if (f.document_type !== "invoice") {
     const name = { credit_note: "a credit note", statement: "a statement", other: "not an invoice" }[f.document_type];
@@ -81,7 +84,7 @@ function checkFields(f: Fields, today: string): Flag[] {
   if (!vendorKey(f.vendor_name)) block("missing:vendor_name", "The vendor is missing.");
   if (!numberKey(f.invoice_number)) block("missing:invoice_number", "The invoice number is missing.");
   if (f.total === null) block("missing:total", "The total is missing.");
-  else if (f.total <= 0) block("total_not_positive", `The total is ${show(toPence(f.total))}, so there is nothing to pay.`);
+  else if (f.total <= 0) block("total_not_positive", `The total is ${show(toPaise(f.total))}, so there is nothing to pay.`);
 
   if (!f.invoice_date) block("missing:invoice_date", "The invoice date is missing.");
   else if (!isRealDate(f.invoice_date)) block("invalid_date", "The invoice date is not a real date.");
@@ -91,8 +94,8 @@ function checkFields(f: Fields, today: string): Flag[] {
   else if (f.due_date && isRealDate(f.invoice_date) && f.due_date < f.invoice_date)
     block("due_before_invoice", "The due date is before the invoice date.");
 
-  const tax = toPence(f.tax ?? 0);
-  const other = toPence(f.other_charges ?? 0);
+  const tax = toPaise(f.tax ?? 0);
+  const other = toPaise(f.other_charges ?? 0);
 
   if (f.line_items.length === 0) block("missing:line_items", "No line items were found.");
   let linesComplete = f.line_items.length > 0;
@@ -103,10 +106,10 @@ function checkFields(f: Fields, today: string): Flag[] {
       block(`line_missing:${i}`, `Line ${i + 1} has no amount.`);
       return;
     }
-    const amount = toPence(line.amount);
+    const amount = toPaise(line.amount);
     linesSum += amount;
     if (line.quantity !== null && line.unit_price !== null) {
-      const expected = toPence(line.quantity * line.unit_price);
+      const expected = toPaise(line.quantity * line.unit_price);
       if (differs(expected, amount))
         block(
           `line_math:${i}`,
@@ -116,8 +119,8 @@ function checkFields(f: Fields, today: string): Flag[] {
   });
 
   if (linesComplete && (f.subtotal !== null || f.total !== null)) {
-    const net = f.subtotal !== null ? toPence(f.subtotal) : toPence(f.total!) - tax - other;
-    const taxInclusive = f.total !== null && !differs(linesSum + other, toPence(f.total));
+    const net = f.subtotal !== null ? toPaise(f.subtotal) : toPaise(f.total!) - tax - other;
+    const taxInclusive = f.total !== null && !differs(linesSum + other, toPaise(f.total));
     if (differs(linesSum, net) && !taxInclusive)
       block(
         "lines_sum",
@@ -125,9 +128,9 @@ function checkFields(f: Fields, today: string): Flag[] {
       );
   }
   if (f.subtotal !== null && f.total !== null) {
-    const expected = toPence(f.subtotal) + tax + other;
-    if (differs(expected, toPence(f.total)))
-      block("total_sum", `Subtotal, tax and other charges add up to ${show(expected)}, but the total says ${show(toPence(f.total))}.`);
+    const expected = toPaise(f.subtotal) + tax + other;
+    if (differs(expected, toPaise(f.total)))
+      block("total_sum", `Subtotal, tax and other charges add up to ${show(expected)}, but the total says ${show(toPaise(f.total))}.`);
   }
   return flags;
 }
@@ -159,8 +162,8 @@ function checkReading(f: Fields, ai: Extraction): Flag[] {
   if (ai.has_instructions)
     confirm("instructions", "This document contains text aimed at AI or automated systems, which is not normal on an invoice. It may be an attempt at fraud. Check every value, or send it for review.");
   if (ai.has_alterations) confirm("alterations", "The document has handwritten or amended values.");
-  if (f.currency?.toUpperCase() !== "GBP")
-    confirm("currency", f.currency ? `The currency is ${f.currency}, not GBP.` : "No currency was found.");
+  if (f.currency?.toUpperCase() !== HOME_CURRENCY)
+    confirm("currency", f.currency ? `The currency is ${f.currency}, not ${HOME_CURRENCY}.` : "No currency was found.");
   return flags;
 }
 
@@ -183,7 +186,7 @@ export function checkDuplicates(row: InvoiceRow, others: InvoiceRow[]): Flag[] {
     const sameNumber = key !== "" && key === numberKey(o.invoice_number);
     const sameVendor =
       (vendor !== "" && vendor === vendorKey(o.vendor_name)) || (taxId !== "" && taxId === numberKey(o.vendor_tax_id));
-    const sameTotal = f.total !== null && o.total !== null && toPence(f.total) === toPence(o.total);
+    const sameTotal = f.total !== null && o.total !== null && toPaise(f.total) === toPaise(o.total);
     const state = other.status === "approved" ? "already approved" : "already in review";
     const name = `${o.vendor_name ?? "Unknown vendor"}, invoice ${o.invoice_number ?? "with no number"}`;
     const add = (code: string, level: Flag["level"], message: string) =>
@@ -205,7 +208,7 @@ export function checkDuplicates(row: InvoiceRow, others: InvoiceRow[]): Flag[] {
   return flags;
 }
 
-export const runChecks = (row: InvoiceRow, others: InvoiceRow[], today = todayInLondon()): Flag[] => [
+export const runChecks = (row: InvoiceRow, others: InvoiceRow[], today = todayInIndia()): Flag[] => [
   ...checkDuplicates(row, others),
   ...checkFields(row.fields, today),
   ...checkReading(row.fields, row.ai_data),

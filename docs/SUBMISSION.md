@@ -19,7 +19,7 @@ The main limits are that there is no login, and duplicates are only found among 
 
 **Assumptions you made**
 
-UK council, pounds and day-first dates; PDF, JPG and PNG with one invoice per file; one clerk's decision is enough; payment history starts empty. The questions behind these are in `docs/QUESTIONS_AND_ASSUMPTIONS.md`.
+Indian council, rupees, GST and day-first dates; PDF, JPG and PNG with one invoice per file; one clerk's decision is enough; payment history starts empty. The questions behind these are in `docs/QUESTIONS_AND_ASSUMPTIONS.md`.
 
 **How you used AI tools**
 

@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { approvalProblem, csvCell, isAmbiguousDate, numberKey, runChecks, toPence, vendorKey } from "./checks.ts";
+import { approvalProblem, csvCell, isAmbiguousDate, numberKey, runChecks, toPaise, vendorKey } from "./checks.ts";
 import type { Extraction, Fields, InvoiceRow, Status } from "./schema.ts";
 
 const base: Fields = {
   document_type: "invoice",
   invoice_count: 1,
   vendor_name: "Northgate Supplies Ltd",
-  vendor_tax_id: "GB 123 4567 89",
+  vendor_tax_id: "36AAAAA0001A1Z1",
   invoice_number: "INV-1001",
   invoice_date: "2026-12-01",
   due_date: "2026-12-31",
-  currency: "GBP",
+  currency: "INR",
   line_items: [
     { description: "Paper", quantity: 3, unit_price: 19.99, amount: 59.97 },
     { description: "Toner", quantity: 1, unit_price: 40.03, amount: 40.03 },
@@ -83,9 +83,9 @@ test("tax-inclusive lines, discounts and missing subtotals are accepted", () => 
   assert.deepEqual(codes(row({ subtotal: null })), []);
 });
 
-test("rounding is to the penny, with 1p tolerance", () => {
-  assert.equal(toPence(1.005), 101);
-  assert.equal(toPence(0.1 + 0.2), 30);
+test("rounding is to the paisa, with 1 paisa tolerance", () => {
+  assert.equal(toPaise(1.005), 101);
+  assert.equal(toPaise(0.1 + 0.2), 30);
   assert.deepEqual(codes(row({ total: 120.01 })), []);
   assert.deepEqual(codes(row({ total: 120.02 })), ["total_sum"]);
 });
@@ -114,6 +114,7 @@ test("duplicates", () => {
   const approved = (change: Partial<Fields> = {}, extra: Partial<InvoiceRow> = {}) =>
     row(change, { status: "approved" as Status, ...extra });
   assert.equal(numberKey("inv 1001"), numberKey("INV-1001"));
+  assert.equal(vendorKey("Asha Traders Pvt. Ltd."), vendorKey("ASHA TRADERS PRIVATE LIMITED"));
   assert.equal(vendorKey("Smith & Sons Ltd."), vendorKey("SMITH AND SONS LIMITED"));
 
   const variant = { vendor_name: "NORTHGATE SUPPLIES LIMITED", vendor_tax_id: null, invoice_number: "inv 1001" };
