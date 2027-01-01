@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.vercel/
+.local-db/
+.env*
+!.env.example
+next-env.d.ts
+*.tsbuildinfo
+# Application screenshots: contain personal details
+assessment-references/
+.impeccable/
+samples/last-run.json

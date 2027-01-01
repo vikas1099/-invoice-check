@@ -1,0 +1,38 @@
+{
+  "name": "invoice-check",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --test \"lib/*.test.ts\"",
+    "db:local": "node scripts/local-db.ts",
+    "db:setup": "node --env-file=.env.local scripts/db.ts setup",
+    "db:reset": "node --env-file=.env.local scripts/db.ts reset",
+    "samples": "python scripts/make_samples.py",
+    "verify": "node scripts/verify.ts"
+  },
+  "dependencies": {
+    "@google/genai": "^3.12.0",
+    "next": "^16.5.3",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-socket": "^0.3.5",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2"
+  }
+}
