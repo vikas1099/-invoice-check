@@ -4,7 +4,7 @@ import { after, before, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import {
-  createInvoice, decide, deleteInvoice, exportForPayment, findByHash, getFile, getInvoice, importPastPayments, listInvoices, reopen, restoreInvoice,
+  createInvoice, decide, deleteInvoice, exportForPayment, findByHash, getFile, getInvoice, importPastPayments, listInvoices, paymentFile, reopen, restoreInvoice,
 } from "./db.ts";
 import type { Extraction, Fields } from "./schema.ts";
 import { fieldsSchema } from "./schema.ts";
@@ -98,12 +98,18 @@ test("rejecting needs a reason, then locks the invoice until it is reopened for 
   await assert.rejects(reopen(id, "Again"), /already open/);
 });
 
-test("an approved invoice cannot be deleted until its approval is undone", async () => {
+test("deleting an approved invoice cancels the approval, so a correct copy can be approved and undo never restores both", async () => {
   const id = await approved("E-1");
-  await assert.rejects(deleteInvoice(id), /Undo the approval/);
-  await reopen(id, "Wrong invoice");
-  assert.equal((await getInvoice(id))!.status, "review");
   await deleteInvoice(id);
+  const copy = ai("E-1", { vendor_name: "Vendor E-1" });
+  const copyId = await upload("e1-copy", copy);
+  await decide(copyId, body("approve", copy));
+  await restoreInvoice(id);
+  const restored = (await getInvoice(id))!;
+  assert.equal(restored.status, "review");
+  assert.match(restored.flags[0].message, /already approved/);
+  await deleteInvoice(id);
+  await deleteInvoice(copyId);
 });
 
 test("delete hides an invoice, and restore brings it back with its history", async () => {
@@ -141,10 +147,23 @@ test("approved invoices are exported once, and never one that was paid before", 
   assert.equal(listed.find((row) => row.id === paid)!.exported_at, null);
   assert.deepEqual(await actions(id), ["uploaded", "approved", "exported"]);
   await assert.rejects(reopen(id, "Too late"), /already sent for payment/);
-  await assert.rejects(deleteInvoice(id), /already sent for payment/);
 
   const again = ai("G-2", { vendor_name: "Vendor G-2" });
-  await assert.rejects(decide(await upload("g2-rescan", again), body("approve", again)), /already sent for payment/);
+  const rescan = await upload("g2-rescan", again);
+  await assert.rejects(decide(rescan, body("approve", again)), /already sent for payment/);
+
+  // Deleting a paid invoice hides it, but the payment is remembered.
+  const file = (await paymentFile(batch)).map((row) => row.id);
+  await deleteInvoice(id);
+  assert.equal(await getInvoice(id), null);
+  assert.deepEqual((await paymentFile(batch)).map((row) => row.id), file);
+  const [flag] = (await getInvoice(rescan))!.flags;
+  assert.equal(flag.match!.invoiceId, null); // nothing to open
+  assert.match(flag.message, /already sent for payment on .* and then deleted/);
+  await assert.rejects(decide(rescan, body("approve", again)), /and then deleted/);
+  await assert.rejects(decide(await upload("hash-G-2", again), body("approve", again)), /and then deleted/); // the very same file
+  await restoreInvoice(id);
+  assert.equal((await getInvoice(id))!.exported_at, batch); // still sent, so it cannot be sent twice
 });
 
 test("the next invoice is the most urgent other new one", async () => {

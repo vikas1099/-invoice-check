@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { formatMoney, HOME_CURRENCY } from "@/lib/checks";
 import type { Row } from "./Badge";
 import Icon from "./Icon";
+import { formatTime } from "./InvoiceHistory";
 import { notify } from "./Toaster";
 
 const invoices = (count: number) => `${count} ${count === 1 ? "invoice" : "invoices"}`;
@@ -45,14 +46,14 @@ export default function ExportBar({ approved, ready, value }: { approved: Row[];
             : "Nothing is waiting for payment. Invoices you approve are collected here."}
         </p>
         {held > 0 && <p>{invoices(held)} held back because of a matching past payment.</p>}
-        {lastBatch && <p><a href={batchUrl(lastBatch)} download>Download the last payment file</a></p>}
+        {lastBatch && <p><a href={batchUrl(lastBatch)} download>Download the payment file from {formatTime(lastBatch)}</a></p>}
       </div>
       {ready.length > 0 && <button className="button primary" onClick={() => dialog.current?.showModal()}><Icon name="rupee" />Export for payment ({ready.length})</button>}
 
       <dialog ref={dialog} className="confirm" aria-labelledby="export-title">
         <h2 id="export-title">Send {invoices(ready.length)} for payment?</h2>
         <p>You will get a payment file worth {worth}. {ready.length === 1 ? "The invoice is" : "The invoices are"} then marked as sent for payment.</p>
-        <p><strong>This is final.</strong> Invoices sent for payment cannot be undone or deleted.</p>
+        <p><strong>This is final.</strong> Invoices sent for payment cannot be undone or sent again.</p>
         <div className="actions">
           <button className="button" autoFocus disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>
           <button className="button primary" disabled={busy} onClick={send}>{busy ? "Exporting" : "Export for payment"}</button>

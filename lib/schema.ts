@@ -98,5 +98,6 @@ export type PastPayment = {
   invoice_number: string;
   total: number | null;
   paid_on: string | null;
+  deleted_currency?: string | null; // set only for an invoice sent for payment here and then deleted
 };
 export type Change = { field: string; from: unknown; to: unknown };

@@ -26,8 +26,16 @@ async function allInvoices(db: Db): Promise<InvoiceRow[]> {
   const { rows } = await db.query(`select ${COLUMNS} from invoices where deleted_at is null order by created_at desc`);
   return rows.map(toRow);
 }
+/** Imported payments, and invoices sent for payment here and then deleted: deleting one must not let a copy be paid. */
 async function pastPayments(db: Db): Promise<PastPayment[]> {
-  return (await db.query("select id::text, vendor, tax_id, invoice_number, total, paid_on from past_payments order by id")).rows;
+  const { rows } = await db.query(
+    `select id::text, vendor, tax_id, invoice_number, total, paid_on, null as deleted_currency from past_payments
+     union all
+     select id::text, fields->>'vendor_name', fields->>'vendor_tax_id', fields->>'invoice_number', (fields->>'total')::float8,
+       to_char(exported_at at time zone 'Asia/Kolkata', 'YYYY-MM-DD'), coalesce(fields->>'currency', 'INR')
+     from invoices where deleted_at is not null and exported_at is not null`,
+  );
+  return rows;
 }
 
 async function transaction<T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
@@ -51,6 +59,12 @@ export type CheckedInvoice = InvoiceRow & { flags: Flag[] };
 export async function listInvoices(): Promise<CheckedInvoice[]> {
   const [rows, past] = await Promise.all([allInvoices(pool()), pastPayments(pool())]);
   return rows.map((row) => ({ ...row, flags: currentFlags(row, rows, past) }));
+}
+
+/** Everything that went into one payment file, including invoices deleted since, so the file never changes. */
+export async function paymentFile(batch: string): Promise<InvoiceRow[]> {
+  const { rows } = await pool().query(`select ${COLUMNS} from invoices where exported_at is not null order by created_at desc`);
+  return rows.map(toRow).filter((row) => row.exported_at === batch);
 }
 
 function currentFlags(row: InvoiceRow, rows: InvoiceRow[], past: PastPayment[]) {
@@ -179,13 +193,15 @@ export const reopen = (id: string, note: string) =>
     await log(client, id, "reopened", { note });
   });
 
-/** Hides the invoice. Its row and history stay in the database, so this can be undone. */
+/**
+ * Hides the invoice. Its row and history stay in the database, so this can be undone.
+ * One waiting for payment loses its approval, so undoing never puts it straight back in line to be paid.
+ */
 export const deleteInvoice = (id: string) =>
   transaction(async (client) => {
     const { row } = await lockInvoice(client, id);
-    if (row.exported_at) throw new Refusal(409, "This invoice was already sent for payment, so it cannot be deleted.");
-    if (row.status === "approved") throw new Refusal(409, "Undo the approval before deleting. Approved invoices are what stops a second payment.");
-    await client.query("update invoices set deleted_at = now() where id = $1", [id]);
+    const status = row.status === "approved" && !row.exported_at ? "review" : row.status;
+    await client.query("update invoices set deleted_at = now(), status = $2 where id = $1", [id, status]);
     await log(client, id, "deleted");
   });
 

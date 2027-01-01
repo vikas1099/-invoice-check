@@ -47,6 +47,10 @@ An automated browser (Microsoft Edge) went through the production build: approve
 
 In automated Edge windows, the PDF beside the form was often cut off or blank. It was correct in Chrome. Version 1's way of showing PDFs had the same fault, so it may come from the test tool. _To be checked by hand in Edge._ "Open original" shows the file in its own tab.
 
+### Deleting from the list
+
+Added after the runs above: a delete button on every row, including invoices already sent for payment. `npm test`: 33 tests, all passed. An automated Chrome browser deleted new, approved, rejected and paid invoices on a local production build, used Undo, and then added a copy of a deleted paid invoice, which was blocked. The pages did not scroll sideways at six widths from 320 to 1440 pixels. The invoices were loaded directly, not read by the AI.
+
 ## Version 1: final run, 1 January 2027, on a local computer
 
 These results are for the version 1 samples, before the GSTINs and amounts in words changed.

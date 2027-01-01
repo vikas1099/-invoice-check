@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { formatDate, formatMoney, HOME_CURRENCY, isDuplicate, toPaise, urgency } from "@/lib/checks";
+import AskDialog from "./AskDialog";
 import Badge, { type Row } from "./Badge";
+import { deleteQuestion, notifyDeleted } from "./deleting";
 import ExportBar from "./ExportBar";
 import Icon, { type IconName } from "./Icon";
 
@@ -30,6 +32,22 @@ export default function History({ rows, today }: { rows: Row[]; today: string })
   const [tab, setTab] = useState<Tab>("todo");
   const [only, setOnly] = useState<Only>(null);
   const [query, setQuery] = useState("");
+  const list = useRef<HTMLElement>(null);
+  const [deleting, setDeleting] = useState<Row | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function remove({ id }: Row) {
+    setBusy(true);
+    setError("");
+    const response = await fetch(`/api/invoices/${id}`, { method: "DELETE" }).catch(() => null);
+    setBusy(false);
+    if (!response?.ok) return setError((await response?.json().catch(() => null))?.error ?? "The invoice was not deleted. Please try again.");
+    setDeleting(null);
+    notifyDeleted(id, router.refresh);
+    router.refresh();
+    list.current?.focus(); // the button that opened the question is about to disappear
+  }
 
   if (!rows.length)
     return (
@@ -80,7 +98,7 @@ export default function History({ rows, today }: { rows: Row[]; today: string })
         })}
       </div>
 
-      <section className="panel" aria-label="Invoice list">
+      <section className="panel" aria-label="Invoice list" ref={list} tabIndex={-1}>
         <div className="panel-head">
           <div className="tabs" role="group" aria-label="Which invoices to show">
             {(Object.keys(TABS) as Tab[]).map((key) => (
@@ -111,20 +129,25 @@ export default function History({ rows, today }: { rows: Row[]; today: string })
         ) : (
           <table className="invoices">
             <thead>
-              <tr><th>Vendor and invoice number</th><th>Invoice date</th><th>Due</th><th className="num">Total</th><th>Status</th><th><span className="visually-hidden">Open</span></th></tr>
+              <tr><th>Vendor and invoice number</th><th>Invoice date</th><th>Due</th><th className="num">Total</th><th>Status</th><th><span className="visually-hidden">Delete</span></th></tr>
             </thead>
             <tbody>
               {shown.map((row) => {
                 const soon = dueSoon(row);
                 return (
                   // The whole row opens the invoice for mouse users; the link inside it serves the keyboard.
-                  <tr key={row.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("a") && !getSelection()?.toString()) router.push(`/invoices/${row.id}`); }}>
+                  <tr key={row.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button") && !getSelection()?.toString()) router.push(`/invoices/${row.id}`); }}>
                     <td><Link href={`/invoices/${row.id}`}>{row.fields.vendor_name || row.file_name}</Link><span>{row.fields.invoice_number || "No invoice number"}</span></td>
                     <td>{formatDate(row.fields.invoice_date)}</td>
                     <td>{soon && <strong className={soon.tone}>{soon.label}</strong>}<span>{row.fields.due_date ? formatDate(row.fields.due_date) : "No due date"}</span></td>
                     <td className="num">{formatMoney(row.fields.total, row.fields.currency)}</td>
                     <td><Badge {...row} /></td>
-                    <td><Icon name="arrow" /></td>
+                    <td>
+                      <div className="row-end">
+                        <button type="button" title="Delete" aria-label={`Delete ${row.fields.vendor_name || row.file_name}, ${row.fields.invoice_number || "no invoice number"}`} onClick={() => { setError(""); setDeleting(row); }}><Icon name="trash" /></button>
+                        <Icon name="arrow" />
+                      </div>
+                    </td>
                   </tr>
                 );
               })}
@@ -132,6 +155,8 @@ export default function History({ rows, today }: { rows: Row[]; today: string })
           </table>
         )}
       </section>
+
+      {deleting && <AskDialog question={{ ...deleteQuestion(deleting), title: `Delete ${deleting.fields.vendor_name || deleting.file_name}?` }} busy={busy} error={error} onCancel={() => setDeleting(null)} onConfirm={() => remove(deleting)} />}
     </>
   );
 }

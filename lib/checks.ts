@@ -230,10 +230,11 @@ export function checkDuplicates(row: InvoiceRow, others: InvoiceRow[], past: Pas
     );
   }
   for (const p of past) {
-    const state = p.paid_on ? `was already paid on ${formatDate(p.paid_on)}` : "was already paid";
+    const deleted = !!p.deleted_currency;
+    const state = `${deleted ? "was already sent for payment" : "was already paid"}${p.paid_on ? ` on ${formatDate(p.paid_on)}` : ""}${deleted ? " and then deleted" : ""}`;
     compare(
       `past-${p.id}`,
-      { invoiceId: null, vendor: p.vendor, number: p.invoice_number, date: p.paid_on, total: p.total, currency: HOME_CURRENCY, state },
+      { invoiceId: null, vendor: p.vendor, number: p.invoice_number, date: p.paid_on, total: p.total, currency: p.deleted_currency ?? HOME_CURRENCY, state },
       p.tax_id,
       false,
     );

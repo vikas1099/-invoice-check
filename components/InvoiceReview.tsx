@@ -6,6 +6,7 @@ import { checklist, flagField, formatMoney, isDuplicate, type Flag } from "@/lib
 import type { InvoiceDetail } from "@/lib/db";
 import AskDialog, { type Question } from "./AskDialog";
 import Comparison from "./Comparison";
+import { deleteQuestion, notifyDeleted } from "./deleting";
 import Icon, { type IconName } from "./Icon";
 import InvoiceFields, { toFields, toForm, type Form } from "./InvoiceFields";
 import InvoiceHistory, { formatTime } from "./InvoiceHistory";
@@ -123,12 +124,7 @@ export default function InvoiceReview({ initial, children }: { initial: InvoiceD
         return notify({ text: action === "save" ? "Saved and checked again." : "Reopened. This invoice is now in review." });
       }
       if (action === "delete") {
-        const undo = async () => {
-          const restored = await patch({ action: "restore" }).then((r) => r.ok, () => false);
-          router.refresh();
-          notify(restored ? { text: "Invoice restored." } : { text: "The invoice could not be restored. Please try again.", error: true });
-        };
-        notify({ text: "Invoice deleted.", action: { label: "Undo", run: undo } });
+        notifyDeleted(invoice.id, router.refresh);
         router.push("/");
       } else {
         notify({ text: `${DONE[action]} ${result.nextId ? "Here is the next invoice." : "No new invoices are left."}` });
@@ -151,12 +147,12 @@ export default function InvoiceReview({ initial, children }: { initial: InvoiceD
       title: status === "approved" ? "Undo the approval" : "Reopen this invoice", text: "The invoice goes back to review and can be changed again.",
       confirm: status === "approved" ? "Undo approval" : "Reopen", busyLabel: "Reopening...", note: { label: "Reason", required: true },
     },
-    delete: { title: "Delete this invoice?", text: "It will be removed from the list. You can undo this straight afterwards.", confirm: "Delete", busyLabel: "Deleting...", danger: true },
+    delete: deleteQuestion(invoice),
   } satisfies Record<string, Question>;
 
   const reopenItem: MenuItem = { label: status === "approved" ? "Undo approval" : "Reopen", icon: "undo", run: () => ask("reopen") };
   const deleteItem: MenuItem = { label: "Delete", icon: "trash", run: () => ask("delete") };
-  const menuItems = invoice.exported_at ? [] : status === "approved" ? [reopenItem] : status === "rejected" ? [reopenItem, deleteItem] : [deleteItem];
+  const menuItems = locked && !invoice.exported_at ? [reopenItem, deleteItem] : [deleteItem];
 
   const errorText = error && !asking && <p className="error" role="alert">{error}</p>;
   const problem = (flag: Flag) => {
@@ -186,7 +182,7 @@ export default function InvoiceReview({ initial, children }: { initial: InvoiceD
     <div className="invoice">
       <div className="invoice-bar">
         <Link href="/" className="back">Back to invoices</Link>
-        {menuItems.length > 0 && <Menu items={menuItems} disabled={!!busy} />}
+        <Menu items={menuItems} disabled={!!busy} />
       </div>
 
       <section className="result" aria-label="Result">

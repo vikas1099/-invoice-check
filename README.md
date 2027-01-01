@@ -82,9 +82,9 @@ Every approval also needs the clerk to confirm they compared the vendor, number 
 - **Duplicates survive reformatting.** `NOS-20418` and `NOS 20418` match, as do "Ltd" and "Limited". Approvals run one at a time, and the database also refuses a second approval.
 - **Both readings are kept.** The AI's original values stay next to the clerk's, so every change is visible.
 - **A backup model.** When the main Gemini model is busy, slow or out of quota, a lighter one reads the invoice. The history shows which was used.
-- **An approved invoice cannot be deleted.** It is what stops a second copy being paid. The clerk has to undo the approval first, with a reason.
+- **Deleting never forgets a payment.** Any invoice can be deleted from the list. If it was already sent for payment, it still counts in the duplicate check, so a second copy stays blocked. If it was only approved, it loses the approval, and undoing the delete brings it back for review.
 - **Undoing goes back to review, never straight to approved.** The checks and the comparison have to be done again.
-- **Export is a separate step that happens once.** Approving says the invoice is correct; exporting says it has gone to be paid. An exported invoice cannot be exported again, reopened or deleted. The same file can be downloaded again if it is lost.
+- **Export is a separate step that happens once.** Approving says the invoice is correct; exporting says it has gone to be paid. An exported invoice cannot be exported again or reopened. If it is deleted, it stays in its payment file. The same file can be downloaded again if it is lost.
 - **Delete only hides.** The row, file and history stay in the database, so a mistake can be undone and the record is not lost.
 - **One app and three tables.** Original files are stored in Postgres to avoid another service.
 
@@ -93,7 +93,7 @@ Every approval also needs the clerk to confirm they compared the vendor, number 
 - A clear but misread invoice number can pass every check. That is why the clerk must compare it.
 - The main model allowed 20 free requests a day when I tested it. After that the backup model does the reading, and it made more mistakes on the poor scan.
 - Warnings about poor scans and planted instructions depend on the AI noticing them.
-- No login, so the history shows what was done but not who did it. Visitors to the demo share one list. Any of them can open the others' uploads, delete invoices that are not approved, or run the export.
+- No login, so the history shows what was done but not who did it. Visitors to the demo share one list. Any of them can open the others' uploads, delete invoices, or run the export.
 - Deleted files stay in the database, and there is no screen to remove them for good.
 - "Export for payment" only makes a CSV file. If nobody pays from it, the tool does not know and nobody is told.
 - Past payments are matched by vendor name or GSTIN, together with the invoice number. A vendor spelt differently, with no GSTIN in the file, may only raise a "possible duplicate" or be missed.

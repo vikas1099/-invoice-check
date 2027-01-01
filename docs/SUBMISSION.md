@@ -10,14 +10,14 @@ I built a web tool that helps a council clerk decide whether an invoice is safe 
 
 The AI only reads. Ordinary, tested code checks the sums, dates, missing fields, GSTIN, amount in words and duplicates, then shows what passed and what needs a human look. The clerk can correct a misread value, then approve, send for review, or reject with a reason. Every change is recorded.
 
-Version 2 adds the steps around that decision. New invoices wait in a list, most urgent first. Past payments can be imported, so older duplicates are found too. Approved invoices are exported for payment once only. Approvals can be undone until then, and deleted invoices can be brought back.
+Version 2 adds the steps around that decision. New invoices wait in a list, most urgent first. Past payments can be imported, so older duplicates are found too. Approved invoices are exported for payment once only. Approvals can be undone until then. Any invoice can be deleted and brought back, and one already sent for payment still blocks a second copy after it is deleted.
 
 Please look at:
 1. Duplicates: approve `public/samples/1-clean.pdf`, then upload `public/samples/2-duplicate-rescan.jpg`. It is a different file with the number written differently, and approval is refused. The exact same file is refused, so if someone has already uploaded these samples, open their copies from the list.
 2. `lib/checks.ts`, which holds every rule in one file.
 3. The verification log, including what went wrong.
 
-The main limits: there is no login, so any visitor can delete unapproved invoices or run the export. The export only makes a CSV file, so the tool does not know whether anyone paid. Duplicates are only found among invoices uploaded here and past payments that were imported. Please use made-up invoices only.
+The main limits: there is no login, so any visitor can delete invoices or run the export. The export only makes a CSV file, so the tool does not know whether anyone paid. Duplicates are only found among invoices uploaded here and past payments that were imported. Please use made-up invoices only.
 
 **Assumptions you made**
 
