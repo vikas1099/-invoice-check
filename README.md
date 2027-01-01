@@ -2,7 +2,7 @@
 
 A web tool that reads a supplier invoice with AI, checks it with ordinary code, and tells the clerk whether it is ready to approve or needs a human look.
 
-**Live demo:** https://invoice-check-navy.vercel.app | **Use made-up invoices only.** Files to try are in [`samples/`](samples).
+**Live demo:** https://invoice-check-navy.vercel.app | **Use made-up invoices only.** Files to try are in [`public/samples/`](public/samples), and the app links to one.
 
 ## The problem, in my words
 
@@ -21,14 +21,26 @@ The questions I would still ask, and what each answer would change, are in [Ques
 - Indian council: rupees, GST and day-first dates. The brief does not name a country.
 - PDF, JPG and PNG, one invoice per file, up to 4 MB.
 - One clerk's decision is enough, and this tool does not make payments.
-- Payment history starts empty. Duplicates are only found among invoices uploaded here.
+- Payments made before this tool existed can be imported from a CSV file. Without that import, duplicates are only found among invoices uploaded here.
+- Invoices approved here are paid in another system, from a CSV file.
 
 ## What I built and how to run it
 
-1. The clerk uploads an invoice. Gemini returns the fields, line items and its confidence in each field.
-2. The server runs the checks and shows the result beside the original document.
-3. The clerk corrects misread values, and the checks run again.
-4. The clerk approves it or sends it for review. Every edit and decision goes into the invoice's history.
+1. The clerk uploads one or more invoices. Gemini returns the fields, line items and its confidence in each field.
+2. New invoices wait in a to-do list, with overdue and soonest due first.
+3. Each invoice opens beside its original document, with a short checklist of what passed and what did not. Choosing a warning jumps to the field it is about.
+4. The clerk corrects misread values, and the checks run again.
+5. The clerk approves it, sends it for review, or rejects it with a reason. Every edit and decision goes into the invoice's history.
+6. Approved invoices are exported for payment as a CSV file, once only.
+
+Mistakes can be undone. An approval or rejection can be reopened with a reason, and a deleted invoice can be brought back straight away.
+
+Some checks run quietly and only speak up when something is wrong:
+
+- **Same file again:** refused before the AI reads it, with a link to the first copy.
+- **GSTIN check digit:** the last character is worked out from the other 14, which catches most misreadings.
+- **Amount in words:** compared with the total when the invoice prints one.
+- **Past payments:** imported payments are searched for duplicates, and searched again before an export.
 
 ### Setup
 
@@ -46,7 +58,7 @@ For the database, use either of these:
 
 Then run `npm run dev` and open http://localhost:3000.
 
-To deploy, import the repo into Vercel, add a Neon database, and set `GEMINI_API_KEY`. Each deployment creates any missing tables (`vercel-build` in `package.json`) and never deletes data.
+To deploy, import the repo into Vercel, add a Neon database, and set `GEMINI_API_KEY`. Each deployment updates the tables (`vercel-build` in `package.json`) and never deletes data. Invoices approved in version 1 will be in the first payment export, because version 1 did not record what had been sent.
 
 ### What stops an approval
 
@@ -56,7 +68,9 @@ To deploy, import the repo into Vercel, add a Neon database, and set `GEMINI_API
 | Line, subtotal or total sums do not match | A date such as 07/12/2026 could be read two ways |
 | Date is invalid or in the future, or due date is before invoice date | Handwritten or amended values |
 | Credit note, statement, or several invoices in one file | The clerk changed the vendor, number or total |
-| **Duplicate:** same file, or same supplier and number | Possible duplicate, or a currency other than INR |
+| **Duplicate:** same file, or same supplier and number, here or in past payments | Possible duplicate, or a currency other than INR |
+| | The GSTIN is not valid |
+| | The amount in words differs from the total |
 | | Poor scan, or text aimed at AI systems |
 
 Every approval also needs the clerk to confirm they compared the vendor, number and total with the document.
@@ -68,14 +82,23 @@ Every approval also needs the clerk to confirm they compared the vendor, number 
 - **Duplicates survive reformatting.** `NOS-20418` and `NOS 20418` match, as do "Ltd" and "Limited". Approvals run one at a time, and the database also refuses a second approval.
 - **Both readings are kept.** The AI's original values stay next to the clerk's, so every change is visible.
 - **A backup model.** When the main Gemini model is busy, slow or out of quota, a lighter one reads the invoice. The history shows which was used.
-- **One app and two tables.** Original files are stored in Postgres to avoid another service.
+- **An approved invoice cannot be deleted.** It is what stops a second copy being paid. The clerk has to undo the approval first, with a reason.
+- **Undoing goes back to review, never straight to approved.** The checks and the comparison have to be done again.
+- **Export is a separate step that happens once.** Approving says the invoice is correct; exporting says it has gone to be paid. An exported invoice cannot be exported again, reopened or deleted. The same file can be downloaded again if it is lost.
+- **Delete only hides.** The row, file and history stay in the database, so a mistake can be undone and the record is not lost.
+- **One app and three tables.** Original files are stored in Postgres to avoid another service.
 
 ### Known limits
 
 - A clear but misread invoice number can pass every check. That is why the clerk must compare it.
 - The main model allowed 20 free requests a day when I tested it. After that the backup model does the reading, and it made more mistakes on the poor scan.
 - Warnings about poor scans and planted instructions depend on the AI noticing them.
-- No login, so the history shows what was done but not who did it. Visitors to the demo share one history and can open each other's uploads.
+- No login, so the history shows what was done but not who did it. Visitors to the demo share one list. Any of them can open the others' uploads, delete invoices that are not approved, or run the export.
+- Deleted files stay in the database, and there is no screen to remove them for good.
+- "Export for payment" only makes a CSV file. If nobody pays from it, the tool does not know and nobody is told.
+- Past payments are matched by vendor name or GSTIN, together with the invoice number. A vendor spelt differently, with no GSTIN in the file, may only raise a "possible duplicate" or be missed.
+- A valid check digit means the GSTIN was probably read correctly. It does not prove that the GSTIN is registered or belongs to that supplier.
+- The amount in words is only compared when it is printed in English and every word is recognised. Otherwise nothing is said.
 - If a supplier restarts its invoice numbers each year, a repeated number is blocked as a duplicate. Wrongly stopping an invoice is safer than paying twice.
 - Invoices with a discount on individual lines are blocked, because quantity x price will not match the amount.
 - The checks load all invoices each time, and files sit in the database. Both are fine for a demo, not for years of records.
@@ -84,7 +107,7 @@ Every approval also needs the clerk to confirm they compared the vendor, number 
 
 ## How I checked it works
 
-- `npm test` covers each rule, rounding, the audit history, and two clerks approving the same invoice at the same moment.
+- `npm test` covers each rule, rounding, CSV import and export, undo and delete, exporting once, and moving version 1 data to version 2.
 - `npm run verify` sends eight invoices through the running app and compares every field with an answer key. The key comes from the script that made the invoices, not from the AI. Start from an empty database: `npm run db:reset` deletes all invoices.
 - Results and mistakes are in the [verification log](docs/VERIFICATION_LOG.md).
 
@@ -96,9 +119,10 @@ Every approval also needs the clerk to confirm they compared the vendor, number 
 
 ## What I'd do next with more time
 
-1. Load past payments, so duplicates are caught from the first day.
-2. Add sign-in, so the history names people and large invoices can need a second approver.
-3. Warn when a supplier's bank details change.
-4. Match invoices to purchase orders.
+1. Login and roles, so the history names people, and large invoices can need a second approver.
+2. Warn when a supplier's bank details change.
+3. Match invoices to purchase orders.
+4. Check the GST split: CGST and SGST, or IGST.
+5. A page for each supplier, with past invoices and payments.
 
 ## Demo: _add link to a 3-5 minute video_

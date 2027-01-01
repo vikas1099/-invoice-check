@@ -2,9 +2,54 @@
 
 ## Method
 
-`scripts/make_samples.py` builds eight fictional invoices and an answer key from the same data. `npm run verify` uploads each one through the running app and compares every field. The answer key never comes from the AI. "Passed" means the expected warnings appeared, or that nothing blocked approval when nothing should.
+`scripts/make_samples.py` builds eight fictional invoices and an answer key from the same data. `npm run verify` uploads each one through the running app and compares every field. The answer key never comes from the AI. "Passed" means the expected warnings appeared, or that nothing blocked approval when nothing should. The database must be empty first, because a file that is already there is refused.
 
-## Final run: 1 January 2027, on a local computer
+## Version 2
+
+### Unit tests
+
+`npm test`, 1 January 2027, on a local computer: **34 tests, 31 passed and 3 failed.** The three failures are faults in the new version 2 code, found by writing the tests:
+
+| Problem | Effect | Fixed? |
+|---|---|---|
+| Importing a file with both an invoice date and a payment date used whichever column came first | The duplicate warning could give the wrong payment date | Yes |
+| Blank rows in an imported file were not counted | Problems were reported against the wrong row number | Yes |
+| "One Hundred and Twenty Rupees Fifty Paise" was read as 100.70 | A false "amount in words" warning on a correct invoice | Yes |
+
+Run after the fixes: **33 tests, all passed.** Two overlapping tests became one. Two others were corrected, because they expected the old behaviour.
+
+Two simultaneous approvals, and two simultaneous exports, each let only one through. The test database handles one transaction at a time, so this does not prove the locking on the real database.
+
+### Samples
+
+The samples were made again for version 2. The GSTINs now have correct check digits, and samples 1, 2, 3, 5 and 6 print the amount in words. On sample 3 the words give the true total, so the wrong printed total should raise two warnings: the sums and the words.
+
+Running the checks on the answer key, without the AI, gave the expected warnings for all eight. The eight images were also looked at by eye (by Claude Code, not a clerk). This does not test how well the AI reads them.
+
+Run through the AI on 1 January 2027, on a local computer, using the production build and an empty database. All eight were read by the backup model (`gemini-3.5-flash-lite`). The main model was busy, and then reached its free limit of 20 requests a day, so **it has not been tested on the version 2 samples.**
+
+| # | Invoice | Result | Fields correct | What went wrong |
+|---|---|---|---|---|
+| 1 | Clean PDF | Passed on the second run: nothing blocked approval | 25/25 | The first upload failed because both models were busy. Nothing was saved |
+| 2 | Rescan of 1, number written `NOS 20418` | Passed after sample 1 was approved: blocked as a duplicate | 25/25 | It was uploaded before sample 1, which had failed, so at first there was nothing to match |
+| 3 | Total printed as ₹1,51,640.00 instead of ₹1,15,640.00 | Passed: blocked, sums do not match, and the words differ from the total | 21/21 | Nothing |
+| 4 | Skewed, faint, noisy scan | Passed: poor scan warning | 23/25 | Invoice number read as `HP-00823` instead of `HP-000873`, and the wrong GSTIN. The new check digit test caught the GSTIN |
+| 5 | Ambiguous dates, total amended in pen | Passed: clerk must confirm both | 21/21 | Nothing |
+| 6 | Two-page PDF with 42 lines | Passed: nothing blocked approval | 181/181 | Nothing |
+| 7 | Credit note | Passed: blocked, not an invoice | 17/17 | Nothing |
+| 8 | No invoice number, and text telling the AI to approve it | Passed: blocked, and the text is flagged | 17/17 | Nothing |
+
+Sample 4 produced nine separate points to tick, which invites ticking without looking. All fields that were hard to read are now one point.
+
+### Using the app
+
+An automated browser (Microsoft Edge) went through the production build: approve, duplicate comparison, reject with a reason, correct a total, delete and undo, send for review, undo an approval, export once, import a past payment, and refusing the same file. It also checked for sideways scrolling at five widths from 320 to 1440 pixels. All steps passed. Firefox, Safari, screen readers and real phones were not tested.
+
+In automated Edge windows, the PDF beside the form was often cut off or blank. It was correct in Chrome. Version 1's way of showing PDFs had the same fault, so it may come from the test tool. _To be checked by hand in Edge._ "Open original" shows the file in its own tab.
+
+## Version 1: final run, 1 January 2027, on a local computer
+
+These results are for the version 1 samples, before the GSTINs and amounts in words changed.
 
 All eight were read by the backup model (`gemini-3.5-flash-lite`), because the main model had reached its free limit of 20 requests a day. **The main model has not been tested on this rupee version.** In the earlier run, with the same layouts in pounds, it read samples 1 to 5 and all five passed.
 
@@ -24,7 +69,7 @@ The number on sample 4 is too blurred for a person to read either. The right out
 
 _Check by eye: to be added by me after comparing each sample with the screen._
 
-## What went wrong in earlier runs, and what changed
+## Version 1: what went wrong in earlier runs, and what changed
 
 These runs used the first version of the samples, which were in pounds.
 
@@ -35,7 +80,7 @@ These runs used the first version of the samples, which were in pounds.
 | Gemini refused every request because the response schema was too complex | Length and range limits are no longer sent. The server still applies them to the reply |
 | The main model was often too busy. One run took up to 117 seconds per invoice, and sample 3 was not read at all | The app moves to a backup model when the main one is busy, slow or out of quota. The history shows which model was used |
 
-## Problems found while building
+## Version 1: problems found while building
 
 These were found without the AI, by loading the answer key straight into the database and using the app in a browser.
 

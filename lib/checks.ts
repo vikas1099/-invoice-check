@@ -1,7 +1,19 @@
-import type { ConfidenceField, Extraction, Fields, InvoiceRow } from "./schema.ts";
+import { amountFromWords, gstinProblem } from "./india.ts";
+import type { ConfidenceField, Extraction, Fields, InvoiceRow, PastPayment } from "./schema.ts";
 
 /** block: cannot be approved as it stands. confirm: a clerk may confirm it against the document. */
-export type Flag = { code: string; level: "block" | "confirm"; message: string; invoiceId?: string };
+export type Flag = { code: string; level: "block" | "confirm"; message: string; match?: Match };
+
+/** The earlier record a duplicate warning is about, so the clerk can compare the two. */
+export type Match = {
+  invoiceId: string | null; // null for an imported past payment
+  vendor: string | null;
+  number: string | null;
+  date: string | null;
+  total: number | null;
+  currency: string | null;
+  state: string;
+};
 
 export const FIELD_LABELS: Record<string, string> = {
   document_type: "Document type",
@@ -66,7 +78,7 @@ export function isAmbiguousDate(printed: string | null) {
   return a <= 12 && b <= 12 && a !== b;
 }
 
-const todayInIndia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+export const todayInIndia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 const differs = (a: number, b: number) => Math.abs(a - b) > 1; // 1 paisa rounding tolerance
 
 function checkFields(f: Fields, today: string): Flag[] {
@@ -93,6 +105,10 @@ function checkFields(f: Fields, today: string): Flag[] {
   if (f.due_date && !isRealDate(f.due_date)) block("invalid_due_date", "The due date is not a real date.");
   else if (f.due_date && isRealDate(f.invoice_date) && f.due_date < f.invoice_date)
     block("due_before_invoice", "The due date is before the invoice date.");
+
+  const inHomeCurrency = f.currency?.toUpperCase() === HOME_CURRENCY;
+  const taxIdProblem = inHomeCurrency ? gstinProblem(f.vendor_tax_id) : null;
+  if (taxIdProblem) flags.push({ code: `gstin:${f.vendor_tax_id}`, level: "confirm", message: taxIdProblem });
 
   const tax = toPaise(f.tax ?? 0);
   const other = toPaise(f.other_charges ?? 0);
@@ -140,10 +156,10 @@ function checkReading(f: Fields, ai: Extraction): Flag[] {
   const confirm = (code: string, message: string) => flags.push({ code, level: "confirm", message });
   const edited = (field: ConfidenceField) => JSON.stringify(f[field]) !== JSON.stringify(ai[field]);
 
-  for (const [field, level] of Object.entries(ai.confidence) as [ConfidenceField, string][]) {
-    if (level !== "high" && f[field] !== null && !edited(field))
-      confirm(`confidence:${field}`, `Hard to read: ${FIELD_LABELS[field].toLowerCase()} (${level} confidence).`);
-  }
+  // One point for all of them: a long list of boxes would be ticked without looking.
+  const unsure = (Object.keys(ai.confidence) as ConfidenceField[]).filter((field) => ai.confidence[field] !== "high" && f[field] !== null && !edited(field));
+  if (unsure.length)
+    confirm(`confidence:${unsure}`, `Hard to read: ${unsure.map((field) => FIELD_LABELS[field].toLowerCase()).join(", ")}. Check against the document.`);
   for (const field of ["invoice_date", "due_date"] as const) {
     const printed = ai[`${field}_printed`];
     if (f[field] && !edited(field) && isAmbiguousDate(printed))
@@ -157,6 +173,12 @@ function checkReading(f: Fields, ai: Extraction): Flag[] {
         `${FIELD_LABELS[field]} was changed from ${ai[field]} to ${f[field] ?? "empty"}. Confirm the document really shows the new value. If the supplier made the mistake, send it for review.`,
       );
   }
+  const inWords = amountFromWords(ai.total_in_words);
+  if (inWords !== null && f.total !== null && differs(toPaise(inWords), toPaise(f.total)))
+    confirm(
+      `words:${f.total}`,
+      `The amount in words says ${formatMoney(inWords, f.currency)}, but the total is ${formatMoney(f.total, f.currency)}.`,
+    );
   if (ai.scan_quality === "poor")
     confirm("scan_quality", "This is a poor scan, so values may be misread even where confidence is high. Check every value, or ask for a clearer copy.");
   if (ai.has_instructions)
@@ -169,50 +191,105 @@ function checkReading(f: Fields, ai: Extraction): Flag[] {
 
 const daysApart = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 
-export function checkDuplicates(row: InvoiceRow, others: InvoiceRow[]): Flag[] {
+export function checkDuplicates(row: InvoiceRow, others: InvoiceRow[], past: PastPayment[] = []): Flag[] {
   const flags: Flag[] = [];
   const f = row.fields;
   const key = numberKey(f.invoice_number);
   const vendor = vendorKey(f.vendor_name);
   const taxId = numberKey(f.vendor_tax_id);
 
+  const compare = (code: string, m: Match, otherTaxId: string | null, sameFile: boolean) => {
+    const sameNumber = key !== "" && key === numberKey(m.number);
+    const sameVendor =
+      (vendor !== "" && vendor === vendorKey(m.vendor)) || (taxId !== "" && taxId === numberKey(otherTaxId));
+    const sameTotal = f.total !== null && m.total !== null && toPaise(f.total) === toPaise(m.total);
+    const name = `${m.vendor ?? "Unknown vendor"}, invoice ${m.number ?? "with no number"}`;
+    const add = (kind: string, level: Flag["level"], message: string) =>
+      flags.push({ code: `${kind}:${code}`, level, message, match: m });
+
+    if (sameFile) add("duplicate", "block", `Duplicate: this exact file ${m.state} (${name}).`);
+    else if (sameNumber && sameVendor) add("duplicate", "block", `Duplicate: ${name}, ${m.state}.`);
+    else if (sameNumber && sameTotal)
+      add("possible_duplicate", "confirm", `Possible duplicate: same number and total as ${name}, which ${m.state}.`);
+    else if (sameVendor && sameTotal && isRealDate(f.invoice_date) && isRealDate(m.date) && daysApart(f.invoice_date, m.date) <= 45)
+      add("possible_duplicate", "confirm", `Possible duplicate: same vendor and total within 45 days as ${name}, which ${m.state}.`);
+  };
+
   for (const other of others) {
     if (other.id === row.id) continue;
     // Against another invoice in review only the later copy is flagged, or the two would block each other forever.
     const earlierReview = other.status === "review" && other.created_at < row.created_at;
     if (other.status !== "approved" && !earlierReview) continue;
-
     const o = other.fields;
-    const sameNumber = key !== "" && key === numberKey(o.invoice_number);
-    const sameVendor =
-      (vendor !== "" && vendor === vendorKey(o.vendor_name)) || (taxId !== "" && taxId === numberKey(o.vendor_tax_id));
-    const sameTotal = f.total !== null && o.total !== null && toPaise(f.total) === toPaise(o.total);
-    const state = other.status === "approved" ? "already approved" : "already in review";
-    const name = `${o.vendor_name ?? "Unknown vendor"}, invoice ${o.invoice_number ?? "with no number"}`;
-    const add = (code: string, level: Flag["level"], message: string) =>
-      flags.push({ code: `${code}:${other.id}`, level, message, invoiceId: other.id });
-
-    if (row.file_hash === other.file_hash) add("duplicate", "block", `Duplicate: this exact file is ${state} (${name}).`);
-    else if (sameNumber && sameVendor) add("duplicate", "block", `Duplicate: ${name}, is ${state}.`);
-    else if (sameNumber && sameTotal)
-      add("possible_duplicate", "confirm", `Possible duplicate: same number and total as ${name}, which is ${state}.`);
-    else if (
-      sameVendor &&
-      sameTotal &&
-      isRealDate(f.invoice_date) &&
-      isRealDate(o.invoice_date) &&
-      daysApart(f.invoice_date, o.invoice_date) <= 45
-    )
-      add("possible_duplicate", "confirm", `Possible duplicate: same vendor and total within 45 days as ${name}, which is ${state}.`);
+    const state = other.exported_at ? "was already sent for payment" : other.status === "approved" ? "is already approved" : "is already in review";
+    compare(
+      other.id,
+      { invoiceId: other.id, vendor: o.vendor_name, number: o.invoice_number, date: o.invoice_date, total: o.total, currency: o.currency, state },
+      o.vendor_tax_id,
+      row.file_hash === other.file_hash,
+    );
+  }
+  for (const p of past) {
+    const state = p.paid_on ? `was already paid on ${formatDate(p.paid_on)}` : "was already paid";
+    compare(
+      `past-${p.id}`,
+      { invoiceId: null, vendor: p.vendor, number: p.invoice_number, date: p.paid_on, total: p.total, currency: HOME_CURRENCY, state },
+      p.tax_id,
+      false,
+    );
   }
   return flags;
 }
 
-export const runChecks = (row: InvoiceRow, others: InvoiceRow[], today = todayInIndia()): Flag[] => [
-  ...checkDuplicates(row, others),
+export const runChecks = (row: InvoiceRow, others: InvoiceRow[], past: PastPayment[] = [], today = todayInIndia()): Flag[] => [
+  ...checkDuplicates(row, others, past),
   ...checkFields(row.fields, today),
   ...checkReading(row.fields, row.ai_data),
 ];
+
+const CHECKLIST: { ok: string; bad: string; codes: RegExp }[] = [
+  { ok: "No duplicate found", bad: "Duplicate", codes: /^(possible_)?duplicate/ },
+  { ok: "All details present", bad: "Details", codes: /^(missing|total_not_positive|not_invoice|invoice_count)/ },
+  { ok: "Sums match", bad: "Sums", codes: /^(line|total_sum|words)/ },
+  { ok: "Dates make sense", bad: "Dates", codes: /^(invalid|future|due_before|ambiguous)/ },
+  { ok: "GSTIN is valid", bad: "GSTIN", codes: /^gstin/ },
+  { ok: "Clear to read", bad: "Reading", codes: /^(confidence|scan_quality|instructions|alterations|edited|currency)/ },
+];
+
+/** What passed as well as what did not, for the summary at the top of an invoice. */
+export const checklist = (flags: Flag[], f: Fields) =>
+  CHECKLIST.filter((item) => item.bad !== "GSTIN" || f.vendor_tax_id).map(({ ok, bad, codes }) => {
+    const found = flags.filter((flag) => codes.test(flag.code));
+    const level = found.some((flag) => flag.level === "block") ? "block" : found.length ? "confirm" : "ok";
+    return { label: level === "ok" ? ok : bad, level } as { label: string; level: "ok" | Flag["level"] };
+  });
+
+/** The id of the form input a warning is about, so the clerk can jump to it. */
+export function flagField(code: string): string | null {
+  const [kind, detail] = code.split(":");
+  if (["missing", "confidence", "ambiguous", "edited"].includes(kind)) return detail.split(",")[0];
+  if (["line_math", "line_missing"].includes(kind)) return `line-${detail}`;
+  const fields: Record<string, string> = {
+    gstin: "vendor_tax_id", words: "total", total_sum: "total", total_not_positive: "total", lines_sum: "subtotal", currency: "currency",
+    not_invoice: "document_type", invoice_count: "invoice_count", invalid_date: "invoice_date", future_date: "invoice_date",
+    invalid_due_date: "due_date", due_before_invoice: "due_date",
+  };
+  return fields[kind] ?? null;
+}
+
+export const isDuplicate = (flags: Flag[]) => flags.some((flag) => flag.code.startsWith("duplicate"));
+
+export function urgency(due: string | null, today: string): { label: string; tone: "bad" | "warn" } | null {
+  if (!isRealDate(due)) return null;
+  const days = Math.round((Date.parse(due) - Date.parse(today)) / 86_400_000);
+  if (days < 0) return { label: days === -1 ? "1 day overdue" : `${-days} days overdue`, tone: "bad" };
+  if (days === 0) return { label: "Due today", tone: "bad" };
+  return days <= 7 ? { label: days === 1 ? "Due tomorrow" : `Due in ${days} days`, tone: "warn" } : null;
+}
+
+/** Most urgent first: earliest due date, then the longest waiting. */
+export const byUrgency = (a: InvoiceRow, b: InvoiceRow) =>
+  (a.fields.due_date || "9999").localeCompare(b.fields.due_date || "9999") || a.created_at.localeCompare(b.created_at);
 
 /** Returns why approval is refused, or null when it is allowed. */
 export function approvalProblem(flags: Flag[], confirmed: string[], compared: boolean): string | null {
@@ -222,11 +299,4 @@ export function approvalProblem(flags: Flag[], confirmed: string[], compared: bo
   if (open) return `Confirm this first: ${open.message}`;
   if (!compared) return "Compare the vendor, invoice number and total with the document first.";
   return null;
-}
-
-export function csvCell(value: unknown) {
-  let text = value === null || value === undefined ? "" : String(value);
-  // A leading = + - @ can run as a formula when the file is opened in a spreadsheet.
-  if (typeof value === "string" && /^[\s]*[=+\-@]/.test(text)) text = `'${text}`;
-  return `"${text.replace(/"/g, '""')}"`;
 }

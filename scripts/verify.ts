@@ -1,5 +1,5 @@
 // Sends every sample through the running app and compares the result with the answer key.
-// Start from an empty database (npm run db:reset), or earlier approvals will show up as duplicates.
+// Start from an empty database (npm run db:reset): a file that is already there is refused, not read again.
 // Usage: npm run verify [-- http://localhost:3000]
 // The Gemini free tier allows 5 requests a minute, so uploads start 13 seconds apart. With a paid key, set GAP_SECONDS=0.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -8,17 +8,18 @@ import type { Fields } from "../lib/schema.ts";
 
 const gap = Number(process.env.GAP_SECONDS ?? 13) * 1000;
 const base = process.argv[2] ?? "http://localhost:3000";
-const samples: { file: string; flags: string[]; fields: Fields }[] = JSON.parse(readFileSync("samples/expected.json", "utf8"));
+const samples: { file: string; flags: string[]; fields: Fields }[] = JSON.parse(readFileSync("public/samples/expected.json", "utf8"));
 
 async function call(path: string, init?: RequestInit) {
   const response = await fetch(base + path, init);
   const body = await response.json();
+  if (response.status === 409 && body.id) throw new Error(`${body.error} The database must be empty: run npm run db:reset, which deletes all invoices.`);
   if (!response.ok) throw new Error(`${response.status}: ${body.error}`);
   return body;
 }
 async function upload(file: string): Promise<CheckedInvoice> {
   const form = new FormData();
-  form.set("file", new File([readFileSync(`samples/${file}`)], file));
+  form.set("file", new File([readFileSync(`public/samples/${file}`)], file));
   const { id } = await call("/api/invoices", { method: "POST", body: form });
   return call(`/api/invoices/${id}`);
 }
@@ -76,5 +77,5 @@ for (const r of results) {
   r.wrong.forEach((w) => console.log(`  wrong: ${w}`));
   r.flags.forEach((f) => console.log(`  flag: ${f}`));
 }
-writeFileSync("samples/last-run.json", JSON.stringify({ base, at: new Date().toISOString(), results }, null, 2));
+writeFileSync("public/samples/last-run.json", JSON.stringify({ base, at: new Date().toISOString(), results }, null, 2));
 process.exitCode = results.every((r) => r.verdictOk) ? 0 : 1;

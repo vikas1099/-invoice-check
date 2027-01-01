@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createInvoice } from "@/lib/db";
+import { createInvoice, findByHash } from "@/lib/db";
 import { readInvoice, ReadError } from "@/lib/gemini";
 
 export const maxDuration = 200;
@@ -23,8 +23,11 @@ export async function POST(request: Request) {
     const type = detectType(data);
     if (!type) return fail(415, "This is not a PDF, JPG or PNG file.");
 
-    const { extraction, model } = await readInvoice(data, type);
     const hash = createHash("sha256").update(data).digest("hex");
+    const existing = await findByHash(hash);
+    if (existing) return Response.json({ error: "This exact file was already uploaded.", id: existing.id, status: existing.status }, { status: 409 });
+
+    const { extraction, model } = await readInvoice(data, type);
     const id = await createInvoice({ name: file.name.slice(0, 200), type, hash, data }, extraction, model);
     return Response.json({ id }, { status: 201 });
   } catch (error) {

@@ -12,6 +12,7 @@ Rules:
 - Dates are day first unless the document clearly shows otherwise. Return YYYY-MM-DD, and also the date exactly as printed.
 - Include every line item from every page, in order. Do not include subtotal, tax or total rows as line items.
 - Amounts may use Indian digit grouping: 2,70,000.00 is 270000.
+- The GSTIN is the 15-character code only, without its label.
 - Use negative numbers for discounts and credits.
 - If a value is crossed out and replaced, return the replacement and set has_alterations to true.
 - Confidence describes how clearly you could read each field: high only when it is fully legible and unambiguous, medium when slightly unclear, low when you are unsure.

@@ -9,4 +9,6 @@ next-env.d.ts
 # Application screenshots: contain personal details
 assessment-references/
 .impeccable/
-samples/last-run.json
+public/samples/last-run.json
+# Written by next dev for AI assistants, not part of the app
+AGENTS.md

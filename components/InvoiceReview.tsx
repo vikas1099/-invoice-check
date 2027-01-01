@@ -1,301 +1,271 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
-import { FIELD_LABELS, formatMoney } from "@/lib/checks";
-import type { CheckedInvoice } from "@/lib/db";
-import type { ConfidenceField, Fields, InvoiceEvent } from "@/lib/schema";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { checklist, flagField, formatMoney, isDuplicate, type Flag } from "@/lib/checks";
+import type { InvoiceDetail } from "@/lib/db";
+import AskDialog, { type Question } from "./AskDialog";
+import Comparison from "./Comparison";
+import Icon, { type IconName } from "./Icon";
+import InvoiceFields, { toFields, toForm, type Form } from "./InvoiceFields";
+import InvoiceHistory, { formatTime } from "./InvoiceHistory";
+import Menu, { type MenuItem } from "./Menu";
+import { notify } from "./Toaster";
 
-type Invoice = CheckedInvoice & { events: InvoiceEvent[] };
-// Form values are text while being edited, and converted when saved.
-type Line = { description: string; quantity: string; unit_price: string; amount: string };
-type Form = Record<keyof Omit<Fields, "line_items">, string> & { line_items: Line[] };
+type Action = "save" | "approve" | "review" | "reject" | "reopen" | "delete";
+type Verdict = { tone: "ok" | "warn" | "bad" | "neutral"; icon: IconName; title: string; text: string };
 
-const str = (value: unknown) => (value === null || value === undefined ? "" : String(value));
-// 18.5 reads better as 18.50, but a unit price such as 0.125 must keep its digits.
-const moneyStr = (value: number | null) =>
-  value === null ? "" : Number(value.toFixed(2)) === value ? value.toFixed(2) : String(value);
-const toForm = (f: Fields): Form => ({
-  ...(Object.fromEntries(Object.entries(f).map(([k, v]) => [k, str(v)])) as Omit<Form, "line_items">),
-  subtotal: moneyStr(f.subtotal),
-  tax: moneyStr(f.tax),
-  other_charges: moneyStr(f.other_charges),
-  total: moneyStr(f.total),
-  line_items: f.line_items.map((l) => ({
-    description: str(l.description), quantity: str(l.quantity), unit_price: moneyStr(l.unit_price), amount: moneyStr(l.amount),
-  })),
-});
-const textOrNull = (value: string) => value.trim() || null;
-function numberOrNull(value: string, label: string) {
-  const clean = value.replace(/[₹£,\s]/g, "");
-  if (!clean) return null;
-  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(clean)) throw new Error(`${label} must be a number.`);
-  return Number(clean);
-}
-const toFields = (f: Form): Fields => ({
-  document_type: f.document_type as Fields["document_type"],
-  invoice_count: numberOrNull(f.invoice_count, "Invoices in file") ?? 0,
-  vendor_name: textOrNull(f.vendor_name),
-  vendor_tax_id: textOrNull(f.vendor_tax_id),
-  invoice_number: textOrNull(f.invoice_number),
-  invoice_date: textOrNull(f.invoice_date),
-  due_date: textOrNull(f.due_date),
-  currency: textOrNull(f.currency)?.toUpperCase() ?? null,
-  line_items: f.line_items.map((l, i) => ({
-    description: textOrNull(l.description),
-    quantity: numberOrNull(l.quantity, `Line ${i + 1} quantity`),
-    unit_price: numberOrNull(l.unit_price, `Line ${i + 1} unit price`),
-    amount: numberOrNull(l.amount, `Line ${i + 1} amount`),
-  })),
-  subtotal: numberOrNull(f.subtotal, "Subtotal"),
-  tax: numberOrNull(f.tax, "Tax"),
-  other_charges: numberOrNull(f.other_charges, "Other charges"),
-  total: numberOrNull(f.total, "Total"),
-});
+const LEVELS = { ok: { icon: "check", text: "passed" }, confirm: { icon: "alert", text: "check this" }, block: { icon: "block", text: "problem" } } as const;
+const DONE = { approve: "Approved.", review: "Sent for review.", reject: "Rejected." };
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-const EVENT_LABELS = { uploaded: "Uploaded and read by AI", edited: "Edited", review: "Sent for review", approved: "Approved" };
-function describe(field: string, value: unknown) {
-  if (field === "line_items")
-    return (value as Fields["line_items"]).map((l) => `${l.description ?? "No description"}: ${l.quantity ?? "-"} x ${l.unit_price ?? "-"} = ${l.amount ?? "-"}`).join("; ") || "empty";
-  return str(value) || "empty";
+function getVerdict(invoice: InvoiceDetail, dirty: boolean): Verdict {
+  const { status, flags, exported_at } = invoice;
+  if (status === "rejected") {
+    const reason = invoice.events.findLast((e) => e.action === "rejected")?.details.note;
+    return { tone: "bad", icon: "block", title: "Rejected", text: `This invoice will not go into a payment file.${reason ? ` Reason: ${reason}` : ""}` };
+  }
+  if (exported_at)
+    return { tone: "ok", icon: "check", title: "Sent for payment", text: `Added to a payment file on ${formatTime(exported_at)}. This tool does not make the payment itself.` };
+  if (status === "approved")
+    return flags.length
+      ? { tone: "bad", icon: "alert", title: "Approved, but already paid", text: "It matches a past payment, so it will not be exported. Undo the approval, then reject it." }
+      : { tone: "ok", icon: "check", title: "Approved", text: "Locked, and waiting to go into the next payment file. No payment has been made by this tool." };
+  if (dirty) return { tone: "neutral", icon: "clock", title: "Unsaved changes", text: "Save to run the checks again. The results below are from before your changes." };
+  if (flags.some((f) => f.level === "block"))
+    return { tone: "bad", icon: "alert", title: "Needs a human look", text: `Do not approve this yet. Correct any misread values${status === "review" ? "" : ", send it for review,"} or reject it.` };
+  if (flags.length) return { tone: "warn", icon: "alert", title: "Needs a human look", text: "Check each point against the document and tick it." };
+  return { tone: "ok", icon: "check", title: "Ready to approve", text: "The sums are right, nothing is missing and no duplicate was found." };
 }
 
-export default function InvoiceReview({ initial }: { initial: Invoice }) {
+/** Scrolls to the input a problem is about, opening the section it is in. */
+function showField(id: string) {
+  const element = document.getElementById(id);
+  if (!element) return;
+  const section = element.closest("details");
+  if (section) section.open = true;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  element.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+  element.focus({ preventScroll: true });
+  element.classList.add("found");
+  element.addEventListener("animationend", () => element.classList.remove("found"), { once: true });
+}
+
+/** children is the original document, shown beside the form. */
+export default function InvoiceReview({ initial, children }: { initial: InvoiceDetail; children: React.ReactNode }) {
+  const router = useRouter();
+  const title = useRef<HTMLHeadingElement>(null);
   const [invoice, setInvoice] = useState(initial);
   const [form, setForm] = useState(() => toForm(initial.fields));
   const [dirty, setDirty] = useState(false);
   const [confirmed, setConfirmed] = useState<string[]>([]);
   const [compared, setCompared] = useState(false);
-  const [busy, setBusy] = useState<"" | "save" | "approve" | "review">("");
-  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const [busy, setBusy] = useState<Action | "">("");
+  const [asking, setAsking] = useState<keyof typeof questions | "">("");
+  const [error, setError] = useState("");
 
-  const { flags, status, ai_data: ai } = invoice;
-  const locked = status === "approved";
+  const { flags, status, fields } = invoice;
+  const locked = status === "approved" || status === "rejected";
   const blockers = flags.filter((f) => f.level === "block");
   const toConfirm = flags.filter((f) => f.level === "confirm");
-  const canApprove =
-    !dirty && !busy && compared && blockers.length === 0 && toConfirm.every((f) => confirmed.includes(f.code));
+  const unticked = toConfirm.filter((f) => !confirmed.includes(f.code)).length;
+  const verdict = getVerdict(invoice, dirty);
+  const whyNot = dirty
+    ? "Save your changes before approving."
+    : blockers.length
+      ? `Approve is off because of the ${blockers.length === 1 ? "problem" : `${blockers.length} problems`} above.`
+      : unticked
+        ? `To approve, tick the ${count(unticked, "point")} above${compared ? "" : " and this box"}.`
+        : compared ? "" : "To approve, tick the box first.";
 
+  function load(latest: InvoiceDetail) {
+    setInvoice(latest);
+    setForm(toForm(latest.fields));
+    setDirty(false);
+    setCompared(false);
+  }
   const change = (update: Partial<Form>) => {
     setForm({ ...form, ...update });
     setDirty(true);
     setCompared(false);
-    setMessage(null);
+    setError("");
   };
-  const changeLine = (index: number, update: Partial<Line>) =>
-    change({ line_items: form.line_items.map((l, i) => (i === index ? { ...l, ...update } : l)) });
+  function ask(question: keyof typeof questions) {
+    setError("");
+    setAsking(question);
+  }
 
-  async function submit(action: "save" | "approve" | "review") {
-    setMessage(null);
-    let fields: Fields;
+  async function submit(action: Action, note?: string) {
+    setError("");
+    const url = `/api/invoices/${invoice.id}`;
+    const patch = (body: object) => fetch(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     try {
-      fields = toFields(form);
-    } catch (e) {
-      return setMessage({ text: (e as Error).message, error: true });
-    }
-    setBusy(action);
-    try {
-      const response = await fetch(`/api/invoices/${invoice.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, fields, compared, confirmed }),
-      });
+      const body = action === "reopen" || action === "delete" ? { action, note } : { action, note, compared, confirmed, fields: toFields(form) };
+      setBusy(action);
+      const response = action === "delete" ? await fetch(url, { method: "DELETE" }) : await patch(body);
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
         // Something may have changed since this page loaded, for example another clerk approved a copy.
         if (response.status === 409) {
-          const latest = await fetch(`/api/invoices/${invoice.id}`).then((r) => (r.ok ? r.json() : null));
-          if (latest) setInvoice(latest);
+          const latest: InvoiceDetail | null = await fetch(url).then((r) => (r.ok ? r.json() : null));
+          if (latest && dirty && latest.status !== "approved" && latest.status !== "rejected") setInvoice(latest); // keeps the clerk's typing
+          else if (latest) load(latest);
+          setAsking("");
         }
         throw new Error(result.error);
       }
-      setInvoice(result);
-      setForm(toForm(result.fields));
-      setDirty(false);
-      setMessage({ text: { save: "Saved and checked again.", approve: "Approved.", review: "Sent for review." }[action] });
+
+      if (action === "save" || action === "reopen") {
+        load(result);
+        setAsking("");
+        setBusy("");
+        title.current?.focus();
+        return notify({ text: action === "save" ? "Saved and checked again." : "Reopened. This invoice is now in review." });
+      }
+      if (action === "delete") {
+        const undo = async () => {
+          const restored = await patch({ action: "restore" }).then((r) => r.ok, () => false);
+          router.refresh();
+          notify(restored ? { text: "Invoice restored." } : { text: "The invoice could not be restored. Please try again.", error: true });
+        };
+        notify({ text: "Invoice deleted.", action: { label: "Undo", run: undo } });
+        router.push("/");
+      } else {
+        notify({ text: `${DONE[action]} ${result.nextId ? "Here is the next invoice." : "No new invoices are left."}` });
+        router.push(result.nextId ? `/invoices/${result.nextId}` : "/");
+      }
+      router.refresh(); // busy stays set, so nothing can be pressed while the next page loads
     } catch (e) {
-      setMessage({ text: (e as Error).message || "Nothing was saved. Please try again.", error: true });
-    } finally {
+      setError((e as Error).message || "Nothing was saved. Please try again.");
       setBusy("");
     }
   }
 
-  const input = (field: Exclude<keyof Form, "line_items" | "document_type">, props: React.ComponentProps<"input"> = {}) => {
-    const level = ai.confidence[field as ConfidenceField];
-    const edited = JSON.stringify(invoice.fields[field]) !== JSON.stringify(ai[field]);
+  const questions = {
+    review: { title: "Send for review", text: "The invoice stays open so someone else can check it.", confirm: "Send for review", busyLabel: "Sending...", note: { label: "Note for the reviewer (optional)", required: false } },
+    reject: {
+      title: "Reject this invoice", text: "It will be locked and kept out of every payment file. You can reopen it later.", confirm: "Reject", busyLabel: "Rejecting...", danger: true,
+      note: { label: "Reason", required: true, value: isDuplicate(flags) ? "Duplicate invoice" : "" },
+    },
+    reopen: {
+      title: status === "approved" ? "Undo the approval" : "Reopen this invoice", text: "The invoice goes back to review and can be changed again.",
+      confirm: status === "approved" ? "Undo approval" : "Reopen", busyLabel: "Reopening...", note: { label: "Reason", required: true },
+    },
+    delete: { title: "Delete this invoice?", text: "It will be removed from the list. You can undo this straight afterwards.", confirm: "Delete", busyLabel: "Deleting...", danger: true },
+  } satisfies Record<string, Question>;
+
+  const reopenItem: MenuItem = { label: status === "approved" ? "Undo approval" : "Reopen", icon: "undo", run: () => ask("reopen") };
+  const deleteItem: MenuItem = { label: "Delete", icon: "trash", run: () => ask("delete") };
+  const menuItems = invoice.exported_at ? [] : status === "approved" ? [reopenItem] : status === "rejected" ? [reopenItem, deleteItem] : [deleteItem];
+
+  const errorText = error && !asking && <p className="error" role="alert">{error}</p>;
+  const problem = (flag: Flag) => {
+    const field = flagField(flag.code);
     return (
-      <div className="field" key={field}>
-        <label htmlFor={field}>{FIELD_LABELS[field]}</label>
-        <input id={field} value={form[field]} disabled={locked || !!busy} onChange={(e) => change({ [field]: e.target.value })} {...props} />
-        {edited ? (
-          <span className="hint">Edited. AI read: {str(ai[field]) || "nothing"}</span>
-        ) : (
-          level && ai[field] !== null && <span className={`hint confidence ${level}`}>{level[0].toUpperCase() + level.slice(1)} confidence</span>
-        )}
-      </div>
+      <li key={flag.code}>
+        <div className="problem">
+          {flag.level === "block" ? (
+            <p><Icon name="block" /> <span>{flag.message}</span></p>
+          ) : (
+            <label className="check">
+              <input
+                type="checkbox" checked={confirmed.includes(flag.code)} disabled={dirty || !!busy}
+                onChange={(e) => setConfirmed(e.target.checked ? [...confirmed, flag.code] : confirmed.filter((c) => c !== flag.code))}
+              />
+              <span>{flag.message}</span>
+            </label>
+          )}
+          {field && <button type="button" className="link" aria-label={`Show: ${flag.message}`} onClick={() => showField(field)}>Show</button>}
+        </div>
+        {flag.match && <Comparison fields={fields} match={flag.match} />}
+      </li>
     );
   };
 
-  const verdict = locked
-    ? { tone: "ok", title: "Approved", text: "This invoice is locked. No payment has been made by this tool." }
-    : dirty
-      ? { tone: "neutral", title: "Unsaved changes", text: "Save to run the checks again." }
-      : blockers.length
-        ? { tone: "bad", title: "Needs a human look", text: "Do not approve this yet. Correct any misread values, or send it for review." }
-        : toConfirm.length
-          ? { tone: "warn", title: "Needs a human look", text: "Check each point against the document and tick it." }
-          : { tone: "ok", title: "Ready to approve", text: "The sums are right, nothing is missing and no duplicate was found." };
-
   return (
-    <section className="review" aria-label="Extracted data">
-      <div className={`verdict ${verdict.tone}`} role="status">
-        <div className="verdict-text" key={verdict.title + verdict.text}>
-          <h1>{verdict.title}</h1>
-          <p>{verdict.text}</p>
-        </div>
-        {!locked && status === "review" && <p><strong>This invoice is in review.</strong></p>}
+    <div className="invoice">
+      <div className="invoice-bar">
+        <Link href="/" className="back">Back to invoices</Link>
+        {menuItems.length > 0 && <Menu items={menuItems} disabled={!!busy} />}
       </div>
 
-      {!locked && !dirty && flags.length > 0 && (
-        <ul className="flags">
-          {blockers.map((f) => (
-            <li key={f.code} className="block">
-              {f.message} {f.invoiceId && <Link href={`/invoices/${f.invoiceId}`}>View the other invoice</Link>}
-            </li>
-          ))}
-          {toConfirm.map((f) => (
-            <li key={f.code}>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={confirmed.includes(f.code)}
-                  onChange={(e) => setConfirmed(e.target.checked ? [...confirmed, f.code] : confirmed.filter((c) => c !== f.code))}
-                />
-                <span>{f.message}</span>
-              </label>
-              {f.invoiceId && <Link href={`/invoices/${f.invoiceId}`}>View the other invoice</Link>}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <form onSubmit={(e) => { e.preventDefault(); if (dirty) submit("save"); }}>
-        <div className="fields">
-          {input("vendor_name")}
-          {input("invoice_number")}
-          {input("invoice_date", { type: "date" })}
-          {input("due_date", { type: "date" })}
-          {input("vendor_tax_id")}
-          {input("currency", { maxLength: 3 })}
-          <div className="field">
-            <label htmlFor="document_type">{FIELD_LABELS.document_type}</label>
-            <select id="document_type" value={form.document_type} disabled={locked || !!busy} onChange={(e) => change({ document_type: e.target.value })}>
-              <option value="invoice">Invoice</option>
-              <option value="credit_note">Credit note</option>
-              <option value="statement">Statement</option>
-              <option value="other">Other</option>
-            </select>
-          </div>
-          {input("invoice_count", { inputMode: "numeric" })}
-        </div>
-
-        <div className="lines-head">
-          <h2>Line items</h2>
-          <span className={`hint confidence ${ai.confidence.line_items}`}>
-            {ai.confidence.line_items[0].toUpperCase() + ai.confidence.line_items.slice(1)} confidence
-          </span>
-        </div>
-        <div className="scroll">
-          <table className="lines">
-            <thead>
-              <tr><th>Description</th><th>Quantity</th><th>Unit price</th><th>Amount</th>{!locked && <th><span className="visually-hidden">Remove</span></th>}</tr>
-            </thead>
-            <tbody>
-              {form.line_items.map((line, i) => (
-                <tr key={i}>
-                  {(["description", "quantity", "unit_price", "amount"] as const).map((key) => (
-                    <td key={key} data-label={{ description: "Description", quantity: "Quantity", unit_price: "Unit price", amount: "Amount" }[key]}>
-                      <input
-                        aria-label={`Line ${i + 1} ${key.replace("_", " ")}`}
-                        className={key === "description" ? "" : "num"}
-                        value={line[key]}
-                        disabled={locked || !!busy}
-                        onChange={(e) => changeLine(i, { [key]: e.target.value })}
-                      />
-                    </td>
-                  ))}
-                  {!locked && (
-                    <td>
-                      <button type="button" className="link" disabled={!!busy} aria-label={`Remove line ${i + 1}`}
-                        onClick={() => change({ line_items: form.line_items.filter((_, j) => j !== i) })}>Remove</button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!locked && (
-          <button type="button" className="link" disabled={!!busy}
-            onClick={() => change({ line_items: [...form.line_items, { description: "", quantity: "", unit_price: "", amount: "" }] })}>
-            Add a line
-          </button>
-        )}
-
-        <div className="fields totals">
-          {input("subtotal", { inputMode: "decimal" })}
-          {input("tax", { inputMode: "decimal" })}
-          {input("other_charges", { inputMode: "decimal" })}
-          {input("total", { inputMode: "decimal" })}
-        </div>
-
-        {message?.error && <p className="error" role="alert">{message.text}</p>}
-        <div role="status">{message && !message.error && <p className="toast success">{message.text}</p>}</div>
-
-        {!locked && (
-          <div className="decision">
-            {dirty ? (
-              <p>Save your changes before approving.</p>
-            ) : blockers.length > 0 ? (
-              <p>Approval is blocked by the {blockers.length === 1 ? "issue" : `${blockers.length} issues`} above.</p>
-            ) : (
-              <label className="check">
-                <input type="checkbox" checked={compared} onChange={(e) => setCompared(e.target.checked)} />
-                <span>
-                  I compared the vendor, invoice number and total ({formatMoney(invoice.fields.total, invoice.fields.currency)}) with the document.
-                </span>
-              </label>
-            )}
-            <div className="actions">
-              {dirty ? (
-                <button type="submit" className="button primary" disabled={!!busy}>{busy === "save" ? "Checking..." : "Save and check again"}</button>
-              ) : (
-                <button type="button" className="button primary" disabled={!canApprove} onClick={() => submit("approve")}>{busy === "approve" ? "Approving..." : "Approve"}</button>
-              )}
-              {status !== "review" && (
-                <button type="button" className="button" disabled={!!busy} onClick={() => submit("review")}>{busy === "review" ? "Sending..." : "Send for review"}</button>
+      <section className="result" aria-label="Result">
+        <div className={`verdict ${verdict.tone}`}>
+          <div className="verdict-text" role="status">
+            <span className="verdict-icon"><Icon name={verdict.icon} /></span>
+            <div>
+              <h1 ref={title} tabIndex={-1}>{verdict.title}</h1>
+              <p>{verdict.text}</p>
+              {status === "review" && <p><strong>This invoice is in review.</strong></p>}
+              {invoice.exported_at && (
+                <a href={`/api/export?batch=${encodeURIComponent(invoice.exported_at)}`}><Icon name="download" /> Download that payment file again</a>
               )}
             </div>
           </div>
-        )}
-      </form>
-
-      <h2>History</h2>
-      <ol className="events">
-        {invoice.events.map((event) => (
-          <li key={event.id}>
-            <strong>{EVENT_LABELS[event.action]}</strong>{" "}
-            <time dateTime={event.created_at} suppressHydrationWarning>
-              {new Date(event.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
-            </time>
-            {event.details.model && <p>Model: {event.details.model}</p>}
-            {event.details.changes?.map((c) => (
-              <p key={c.field}>{FIELD_LABELS[c.field]}: {describe(c.field, c.from)} changed to {describe(c.field, c.to)}</p>
+          <div className="facts">
+            <p className="total">{fields.total === null ? "No total" : formatMoney(fields.total, fields.currency)}</p>
+            <p><strong>{fields.vendor_name ?? "No vendor"}</strong></p>
+            <p>{fields.invoice_number ? `Invoice ${fields.invoice_number}` : "No invoice number"}</p>
+          </div>
+        </div>
+        {!locked && (
+          <ul className="checklist" aria-label="Checks">
+            {checklist(flags, fields).map(({ label, level }) => (
+              <li key={label} className={`level-${level}`}><Icon name={LEVELS[level].icon} /> {label}<span className="visually-hidden">: {LEVELS[level].text}</span></li>
             ))}
-            {event.details.confirmed?.map((text) => <p key={text}>Confirmed: {text}</p>)}
-            {event.details.reasons?.map((text) => <p key={text}>{text}</p>)}
-          </li>
-        ))}
-      </ol>
-    </section>
+          </ul>
+        )}
+      </section>
+      {locked && errorText}
+
+      <div className="split">
+        {children}
+        <div className="review">
+          {(!locked || flags.length > 0) && (
+            <section className="decide" aria-labelledby="decide-title">
+              <h2 id="decide-title">{flags.length ? `${count(flags.length, "point")} to check` : "Your decision"}</h2>
+              {flags.length > 0 && <ul className="problems">{[...blockers, ...toConfirm].map(problem)}</ul>}
+              {locked ? (
+                <div className="actions"><button type="button" className="button" disabled={!!busy} onClick={() => ask("reopen")}>Undo approval</button></div>
+              ) : (
+                <div className="decision">
+                  {blockers.length === 0 && (
+                    <label className="check">
+                      <input type="checkbox" checked={compared} disabled={dirty || !!busy} onChange={(e) => setCompared(e.target.checked)} />
+                      <span>I compared the vendor, invoice number and total with the document.</span>
+                    </label>
+                  )}
+                  <div className="actions">
+                    <button type="button" className="button primary" disabled={!!whyNot || !!busy} aria-describedby="why-not" onClick={() => submit("approve")}>
+                      <Icon name="check" /> {busy === "approve" ? "Approving..." : "Approve"}
+                    </button>
+                    {status !== "review" && <button type="button" className="button" disabled={!!busy} onClick={() => ask("review")}>Send for review</button>}
+                    <button type="button" className="button reject" disabled={!!busy} onClick={() => ask("reject")}>Reject</button>
+                  </div>
+                  <p className="hint" id="why-not">{whyNot || "Approving locks the invoice. It does not make a payment."}</p>
+                  {!dirty && errorText}
+                </div>
+              )}
+            </section>
+          )}
+
+          <form className="details" aria-label="Invoice details" onSubmit={(e) => { e.preventDefault(); if (dirty) submit("save"); }}>
+            <InvoiceFields invoice={invoice} form={form} disabled={locked || !!busy} locked={locked} onChange={change} />
+            {dirty && (
+              <div className="save-bar">
+                <button type="submit" className="button primary" disabled={!!busy}>{busy === "save" ? "Checking..." : "Save and check again"}</button>
+                {errorText || <p>You have unsaved changes.</p>}
+              </div>
+            )}
+          </form>
+
+          <InvoiceHistory events={invoice.events} />
+        </div>
+      </div>
+
+      {asking && (
+        <AskDialog key={asking} question={questions[asking]} busy={!!busy} error={error} onCancel={() => setAsking("")} onConfirm={(note) => submit(asking, note)} />
+      )}
+    </div>
   );
 }

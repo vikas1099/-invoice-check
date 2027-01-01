@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { approvalProblem, csvCell, isAmbiguousDate, numberKey, runChecks, toPaise, vendorKey } from "./checks.ts";
-import type { Extraction, Fields, InvoiceRow, Status } from "./schema.ts";
+import { approvalProblem, byUrgency, checklist, flagField, isAmbiguousDate, numberKey, runChecks, toPaise, urgency, vendorKey } from "./checks.ts";
+import { gstinCheckDigit } from "./india.ts";
+import type { Extraction, Fields, InvoiceRow, PastPayment, Status } from "./schema.ts";
+
+const gstin = "36AAAAA0001A1Z" + gstinCheckDigit("36AAAAA0001A1Z"); // made up
 
 const base: Fields = {
   document_type: "invoice",
   invoice_count: 1,
   vendor_name: "Northgate Supplies Ltd",
-  vendor_tax_id: "36AAAAA0001A1Z1",
+  vendor_tax_id: gstin,
   invoice_number: "INV-1001",
   invoice_date: "2026-12-01",
   due_date: "2026-12-31",
@@ -25,6 +28,7 @@ const extraction = (fields: Fields, extra: Partial<Extraction> = {}): Extraction
   ...fields,
   invoice_date_printed: "1 December 2026",
   due_date_printed: "31 December 2026",
+  total_in_words: null,
   has_alterations: false,
   has_instructions: false,
   scan_quality: "good",
@@ -41,11 +45,12 @@ const row = (change: Partial<Fields> = {}, extra: Partial<InvoiceRow> = {}): Inv
   return {
     id: `id-${n}`, file_name: "a.pdf", file_type: "application/pdf", file_hash: `hash-${n}`,
     ai_data: extraction(fields), fields, status: "extracted",
-    created_at: new Date(Date.UTC(2026, 11, 10, 0, 0, n)).toISOString(), ...extra,
+    created_at: new Date(Date.UTC(2026, 11, 10, 0, 0, n)).toISOString(), exported_at: null, ...extra,
   };
 };
-const codes = (r: InvoiceRow, others: InvoiceRow[] = []) =>
-  runChecks(r, others, "2027-01-01").map((f) => f.code.replace(/:id-\d+$/, ""));
+const today = "2027-01-01";
+const codes = (r: InvoiceRow, others: InvoiceRow[] = [], past: PastPayment[] = []) =>
+  runChecks(r, others, past, today).map((f) => f.code.replace(/:id-\d+$/, ""));
 
 test("a correct invoice has no flags", () => assert.deepEqual(codes(row()), []));
 
@@ -143,9 +148,78 @@ test("approval needs no blockers, every confirmation and the comparison", () => 
   assert.equal(approvalProblem([confirm], ["b"], true), null);
 });
 
-test("CSV cells cannot run as formulas", () => {
-  assert.equal(csvCell("=1+1"), `"'=1+1"`);
-  assert.equal(csvCell('a "b"'), '"a ""b"""');
-  assert.equal(csvCell(-5), '"-5"');
-  assert.equal(csvCell(null), '""');
+test("a wrong GSTIN needs confirming, but only on rupee invoices", () => {
+  const wrong = gstin.replace("0001", "0007");
+  assert.deepEqual(codes(row({ vendor_tax_id: wrong })), [`gstin:${wrong}`]);
+  assert.deepEqual(codes(row({ vendor_tax_id: null })), []);
+  assert.deepEqual(codes(row({ vendor_tax_id: "GB123", currency: "GBP" })), ["currency"]);
+});
+
+test("the amount in words must match the total", () => {
+  const words = (total_in_words: string | null | undefined, change: Partial<Fields> = {}) => {
+    const r = row(change);
+    r.ai_data = extraction(r.fields, { total_in_words: total_in_words as string | null });
+    return codes(r);
+  };
+  assert.deepEqual(words("INR One Hundred Twenty Only"), []);
+  assert.deepEqual(words("INR Two Hundred Ten Only"), ["words:120"]);
+  assert.deepEqual(words("INR One Hundrcd Twenty Only"), []); // unreadable
+  assert.deepEqual(words(null), []);
+  assert.deepEqual(words(undefined), []); // read before this field existed
+});
+
+test("past payments are duplicates, and the warning carries the earlier record", () => {
+  const paid = (change: Partial<PastPayment> = {}): PastPayment =>
+    ({ id: "5", vendor: "NORTHGATE SUPPLIES LIMITED", tax_id: null, invoice_number: "inv 1001", total: 120, paid_on: "2026-12-05", ...change });
+  assert.deepEqual(codes(row(), [], [paid()]), ["duplicate:past-5"]);
+  assert.deepEqual(codes(row(), [], [paid({ vendor: "N. Supplies", tax_id: gstin })]), ["duplicate:past-5"]);
+  assert.deepEqual(codes(row(), [], [paid({ vendor: "Other Co" })]), ["possible_duplicate:past-5"]);
+  assert.deepEqual(codes(row(), [], [paid({ invoice_number: "INV-0990" })]), ["possible_duplicate:past-5"]);
+  assert.deepEqual(codes(row(), [], [paid({ invoice_number: "INV-0990", paid_on: null })]), []);
+
+  const [past] = runChecks(row(), [], [paid()], today);
+  assert.deepEqual(past.match, {
+    invoiceId: null, vendor: "NORTHGATE SUPPLIES LIMITED", number: "inv 1001", date: "2026-12-05", total: 120, currency: "INR",
+    state: "was already paid on 5 December 2026",
+  });
+  const earlier = row({}, { status: "approved" });
+  const state = (extra: Partial<InvoiceRow>) => runChecks(row(), [{ ...earlier, ...extra }], [], today)[0].match;
+  assert.deepEqual(state({}), {
+    invoiceId: earlier.id, vendor: base.vendor_name, number: "INV-1001", date: "2026-12-01", total: 120, currency: "INR", state: "is already approved",
+  });
+  assert.equal(state({ status: "review" })!.state, "is already in review");
+  assert.equal(state({ exported_at: "2026-12-20T00:00:00.000Z" })!.state, "was already sent for payment");
+  assert.deepEqual(codes(row(), [row({}, { status: "rejected" })]), []);
+});
+
+test("urgency follows the due date", () => {
+  const cases: [string | null, string | undefined][] = [
+    ["2026-12-30", "2 days overdue"], ["2026-12-31", "1 day overdue"], ["2027-01-01", "Due today"], ["2027-01-02", "Due tomorrow"],
+    ["2027-01-08", "Due in 7 days"], ["2027-01-09", undefined], [null, undefined], ["soon", undefined],
+  ];
+  for (const [due, label] of cases) assert.equal(urgency(due, today)?.label, label, String(due));
+  assert.equal(urgency("2027-01-01", today)!.tone, "bad");
+  assert.equal(urgency("2027-01-02", today)!.tone, "warn");
+
+  const [waitingLongest, newer, late, soon] = [row({ due_date: null }), row({ due_date: null }), row({ due_date: "2026-12-01" }), row({ due_date: "2027-01-03" })];
+  assert.deepEqual([newer, soon, waitingLongest, late].sort(byUrgency), [late, soon, waitingLongest, newer]);
+});
+
+test("the checklist shows what passed and what did not", () => {
+  const list = (r: InvoiceRow, others: InvoiceRow[] = []) => checklist(runChecks(r, others, [], today), r.fields);
+  assert.deepEqual(list(row()).map((item) => item.level), Array(6).fill("ok"));
+  assert.equal(list(row({ vendor_tax_id: null })).some((item) => item.label.includes("GSTIN")), false); // nothing was checked
+  const bad = list(row({ total: 210, currency: "EUR" }), [row({}, { status: "approved" })]);
+  assert.deepEqual(bad.filter((item) => item.level !== "ok"), [
+    { label: "Duplicate", level: "block" }, { label: "Sums", level: "block" }, { label: "Reading", level: "confirm" },
+  ]);
+});
+
+test("a warning points to the field it is about", () => {
+  const cases: [string, string | null][] = [
+    ["missing:total", "total"], ["edited:vendor_name:A: B", "vendor_name"], ["ambiguous:due_date", "due_date"], ["confidence:tax,total", "tax"],
+    ["line_math:2", "line-2"], ["line_missing:0", "line-0"], [`gstin:${gstin}`, "vendor_tax_id"], ["words:120", "total"],
+    ["lines_sum", "subtotal"], ["future_date", "invoice_date"], ["due_before_invoice", "due_date"], ["scan_quality", null], ["duplicate:id-1", null],
+  ];
+  for (const [code, field] of cases) assert.equal(flagField(code), field, code);
 });
