@@ -2,7 +2,7 @@
 
 A web tool that reads a supplier invoice with AI, checks it with ordinary code, and tells the clerk whether it is ready to approve or needs a human look.
 
-**Live demo:** _add link_ | **Use made-up invoices only.** Files to try are in [`samples/`](samples).
+**Live demo:** https://invoice-check-navy.vercel.app | **Use made-up invoices only.** Files to try are in [`samples/`](samples).
 
 ## The problem, in my words
 
@@ -46,7 +46,7 @@ For the database, use either of these:
 
 Then run `npm run dev` and open http://localhost:3000.
 
-To deploy, import the repo into Vercel, add a Neon database, and set `GEMINI_API_KEY`.
+To deploy, import the repo into Vercel, add a Neon database, and set `GEMINI_API_KEY`. Each deployment creates any missing tables (`vercel-build` in `package.json`) and never deletes data.
 
 ### What stops an approval
 

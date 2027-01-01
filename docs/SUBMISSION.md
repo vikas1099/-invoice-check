@@ -1,8 +1,8 @@
 # Submission form text
 
-**Repo link:** _add_
+**Repo link:** https://github.com/vikas1099/-invoice-check
 **Demo video link:** _add_
-**Other link (live app):** _add_
+**Other link (live app):** https://invoice-check-navy.vercel.app
 
 **Summary**
 
