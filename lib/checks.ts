@@ -154,7 +154,7 @@ function checkFields(f: Fields, today: string): Flag[] {
 
 const isHalf = (type: string) => type === "SGST" || type === "UTGST"; // the state's half, which must equal CGST
 
-/** One line of text for the history and the spreadsheet: "CGST 9%: 810.00; SGST 9%: 810.00". */
+/** One line of text for an invoice's history: "CGST 9%: 810.00; SGST 9%: 810.00". */
 export const gstText = (rows: Fields["tax_lines"]) =>
   rows.map((r) => `${r.type}${r.rate === null ? "" : ` ${r.rate}%`}: ${r.amount?.toFixed(2) ?? "-"}`).join("; ");
 

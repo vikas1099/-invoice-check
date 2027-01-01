@@ -31,9 +31,9 @@ export function parseCsv(text: string): string[][] {
 const COLUMNS: Record<string, string[]> = {
   vendor: ["vendor", "vendorname", "supplier", "suppliername", "party", "partyname"],
   invoice_number: ["invoicenumber", "invoiceno", "invoice", "billno", "billnumber"],
-  total: ["total", "amount", "invoiceamount", "paidamount", "totalamount"],
+  total: ["totalinvoicevalue", "invoicevalue", "total", "amount", "invoiceamount", "paidamount", "totalamount"],
   paid_on: ["paidon", "paiddate", "paymentdate", "date", "invoicedate"],
-  tax_id: ["gstin", "gst", "gstno", "gstintaxnumber", "taxid", "taxnumber"],
+  tax_id: ["gstin", "gstintaxnumber", "gstno", "taxid", "taxnumber", "gst"],
 };
 export type ImportedPayment = { vendor: string; invoice_number: string; total: number | null; paid_on: string | null; tax_id: string | null };
 

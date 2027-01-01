@@ -71,6 +71,10 @@ Those invoices were loaded from the answer key. All nine samples were then read 
 
 Added last: taxable amount, tax amount and total invoice value are worked out from the items and GST rows, beside the printed figures. `npm test`: 41 tests, all passed. In Chrome, on a local production build, sample 3 showed a calculated total of ₹1,15,640.00 beside the printed ₹1,51,640.00 and stayed blocked. The values were recalculated while typing. Invoices were loaded from the answer key, not read by the AI.
 
+### Payment file columns
+
+The payment and history files now list the taxable amount, each GST type and percentage, the tax amount and the total. Checking them found that renaming "Total" had stopped "Import past payments" from reading the amounts in these files, and that "GST %" could be taken for the GSTIN. Both are fixed and have a test. `npm test`: 43 tests, all passed.
+
 ## Version 1: final run, 1 January 2027, on a local computer
 
 These results are for the version 1 samples, before the GSTINs and amounts in words changed.

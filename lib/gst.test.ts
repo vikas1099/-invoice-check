@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { gstRates, invoiceValue, tidyGst } from "./gst.ts";
+import { AMOUNT_COLUMNS, amountCells, gstRates, invoiceValue, tidyGst } from "./gst.ts";
 import type { Fields } from "./schema.ts";
 
 type Row = Fields["tax_lines"][number];
@@ -40,4 +40,16 @@ test("the invoice value is worked out from the items and the GST", () => {
   assert.equal(invoiceValue({ ...f, line_items: items(100, null) }).total, null); // never a total with a part missing
   assert.equal(invoiceValue({ ...f, line_items: [] }).total, null);
   assert.deepEqual(invoiceValue({ ...f, line_items: items(0.1, 0.2), tax_lines: [], total: null }), { taxable: 0.3, tax: 0, total: 0.3 });
+});
+
+test("the spreadsheets list each GST type, its percentage and the amounts", () => {
+  const f = { line_items: [{ description: "x", quantity: 1, unit_price: 13000, amount: 13000 }], subtotal: null, tax: 1820, other_charges: null, total: 14820,
+    tax_lines: [row("CGST", 9, 810), row("SGST", 9, 810), row("CGST", 2.5, 100), row("SGST", 2.5, 100)] } as unknown as Fields;
+  const cells = (fields: Fields) => Object.fromEntries(AMOUNT_COLUMNS.map((name, i) => [name, amountCells(fields)[i]]));
+  assert.deepEqual(cells(f), {
+    "Taxable amount": 13000, "GST %": "18%; 5%", "GST types": "CGST 9% + SGST 9%; CGST 2.5% + SGST 2.5%", "CGST amount": 910, "SGST / UTGST amount": 910,
+    "IGST amount": null, "Other GST and cess": null, "Tax amount": 1820, "Other charges": null, "Total invoice value": 14820,
+  });
+  const igst = cells({ ...f, tax_lines: [row("IGST", 18, 1820)] });
+  assert.deepEqual([igst["GST %"], igst["GST types"], igst["IGST amount"], igst["CGST amount"]], ["18%", "IGST", 1820, null]);
 });

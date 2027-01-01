@@ -56,3 +56,20 @@ export function gstRates(rows: GstRow[]): { rate: string; parts: string }[] {
     parts: parts.length === 1 ? parts[0].type : parts.map((r) => `${r.type} ${percent(r.rate!)}`).sort().join(" + "),
   }));
 }
+
+/** The amount columns shared by the payment file and the history file. */
+export const AMOUNT_COLUMNS = ["Taxable amount", "GST %", "GST types", "CGST amount", "SGST / UTGST amount", "IGST amount", "Other GST and cess", "Tax amount", "Other charges", "Total invoice value"];
+
+/** Uses the figures the clerk approved. A taxable or tax amount the invoice does not print is worked out. */
+export function amountCells(f: Fields): (string | number | null)[] {
+  const rates = gstRates(f.tax_lines);
+  const value = invoiceValue(f);
+  const of = (...types: GstRow["type"][]) => {
+    const rows = f.tax_lines.filter((row) => types.includes(row.type));
+    return rows.length ? add(rows.map((row) => row.amount)) : null;
+  };
+  return [
+    f.subtotal ?? value.taxable, rates.map((r) => r.rate).join("; "), rates.map((r) => r.parts).join("; "),
+    of("CGST"), of("SGST", "UTGST"), of("IGST"), of("GST", "CESS", "OTHER"), f.tax ?? value.tax, f.other_charges, f.total,
+  ];
+}

@@ -1,6 +1,6 @@
-import { gstText } from "@/lib/checks";
 import { toCsv } from "@/lib/csv";
 import { exportForPayment, listInvoices, Refusal } from "@/lib/db";
+import { AMOUNT_COLUMNS, amountCells } from "@/lib/gst";
 
 export const dynamic = "force-dynamic";
 
@@ -10,15 +10,15 @@ export async function GET(request: Request) {
   const invoices = (await listInvoices()).filter((row) => !batch || row.exported_at === batch);
   const rows = batch
     ? [
-        ["Vendor", "GSTIN", "Invoice number", "Invoice date", "Due date", "Currency", "Total"],
-        ...invoices.map(({ fields: f }) => [f.vendor_name, f.vendor_tax_id, f.invoice_number, f.invoice_date, f.due_date, f.currency, f.total]),
+        ["Vendor", "GSTIN", "Invoice number", "Invoice date", "Due date", "Currency", ...AMOUNT_COLUMNS],
+        ...invoices.map(({ fields: f }) => [f.vendor_name, f.vendor_tax_id, f.invoice_number, f.invoice_date, f.due_date, f.currency, ...amountCells(f)]),
       ]
     : [
         ["Status", "Vendor", "GSTIN / tax number", "Invoice number", "Invoice date", "Due date", "Currency",
-          "Taxable amount", "Tax amount", "GST rates", "Other charges", "Total invoice value", "Issues", "File", "Uploaded", "Sent for payment"],
+          ...AMOUNT_COLUMNS, "Issues", "File", "Uploaded", "Sent for payment"],
         ...invoices.map(({ status, fields: f, flags, file_name, created_at, exported_at }) => [
           status === "extracted" ? "new" : status, f.vendor_name, f.vendor_tax_id, f.invoice_number, f.invoice_date, f.due_date, f.currency,
-          f.subtotal, f.tax, gstText(f.tax_lines), f.other_charges, f.total, flags.map((flag) => flag.message).join(" | "), file_name, created_at, exported_at,
+          ...amountCells(f), flags.map((flag) => flag.message).join(" | "), file_name, created_at, exported_at,
         ]),
       ];
   const name = batch ? `payments-${batch.slice(0, 10)}.csv` : "invoices.csv";

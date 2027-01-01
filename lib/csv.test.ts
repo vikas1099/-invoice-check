@@ -45,3 +45,10 @@ test("the payment date is used when the file also has an invoice date", () => {
 test("a reported row number matches the spreadsheet when there are blank rows", () => {
   assert.match(readPastPayments("Vendor,Invoice number\nA,1\n\nB,\n").problems[0], /^Row 4:/);
 });
+
+test("this tool's own payment and history files can be imported as past payments", () => {
+  for (const taxColumn of ["GSTIN", "GSTIN / tax number"]) {
+    const file = toCsv([["Vendor", taxColumn, "Invoice number", "GST %", "Tax amount", "Total invoice value"], ["Acme", "36AAAAA0001A1Z2", "7", "18%", 18, 118]]);
+    assert.deepEqual(readPastPayments(file).payments.map((p) => [p.tax_id, p.total]), [["36AAAAA0001A1Z2", 118]]);
+  }
+});

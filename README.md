@@ -31,7 +31,7 @@ The questions I would still ask, and what each answer would change, are in [Ques
 3. Each invoice opens beside its original document, with a short checklist of what passed and what did not. Choosing a warning jumps to the field it is about.
 4. The clerk corrects misread values, and the checks run again.
 5. The clerk approves it, sends it for review, or rejects it with a reason. Every edit and decision goes into the invoice's history.
-6. Approved invoices are exported for payment as a CSV file, once only.
+6. Approved invoices are exported for payment as a CSV file, once only. It lists the taxable amount, each GST type and percentage, the tax amount and the total.
 
 An approval or rejection can be reopened with a reason. Deleting an invoice erases it for good, and "Delete history" erases everything.
 
