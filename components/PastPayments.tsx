@@ -1,12 +1,13 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import DeleteHistory from "./DeleteHistory";
 import Icon from "./Icon";
 
 type Result = { added: number; known: number; problems: string[] };
 const SHOWN = 3;
 
-export default function PastPayments({ hasInvoices }: { hasInvoices: boolean }) {
+export default function PastPayments({ hasInvoices, hasPayments }: { hasInvoices: boolean; hasPayments: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
@@ -52,10 +53,13 @@ export default function PastPayments({ hasInvoices }: { hasInvoices: boolean }) 
         </div>
         {error && <p className="error" role="alert">{error}</p>}
       </div>
-      {hasInvoices && (
+      {(hasInvoices || hasPayments) && (
         <div>
-          <a className="text-button" href="/api/export" download><Icon name="download" />Download history</a>
-          <p>Every invoice with its status and any problems found, as a spreadsheet file.</p>
+          <div className="history-actions">
+            {hasInvoices && <a className="text-button" href="/api/export" download><Icon name="download" />Download history</a>}
+            <DeleteHistory />
+          </div>
+          <p>Every invoice with its status and any problems found, as a spreadsheet file. Deleting erases it all.</p>
         </div>
       )}
     </section>

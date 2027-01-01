@@ -1,4 +1,4 @@
-import { decide, deleteInvoice, getInvoice, Refusal, reopen, restoreInvoice } from "@/lib/db";
+import { decide, deleteInvoice, getInvoice, Refusal, reopen } from "@/lib/db";
 import { actionSchema } from "@/lib/schema";
 
 type Context = { params: Promise<{ id: string }> };
@@ -27,7 +27,6 @@ export async function PATCH(request: Request, { params }: Context) {
   }
   return run(async () => {
     if (body.data.action === "reopen") await reopen(id, body.data.note);
-    else if (body.data.action === "restore") await restoreInvoice(id);
     else await decide(id, body.data);
     return Response.json(await getInvoice(id));
   });

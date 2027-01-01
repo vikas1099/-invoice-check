@@ -6,10 +6,12 @@ import { gstRates } from "@/lib/gst";
 import { effectiveRate, formatDate, formatMoney, HOME_CURRENCY, isDuplicate, toPaise, urgency } from "@/lib/checks";
 import AskDialog from "./AskDialog";
 import Badge, { type Row } from "./Badge";
-import { deleteQuestion, notifyDeleted } from "./deleting";
+import { deleteQuestion } from "./deleting";
 import ExportBar from "./ExportBar";
 import Icon, { type IconName } from "./Icon";
 import { readGst } from "./readGst";
+import { notify } from "./Toaster";
+import { forgetUploads } from "./Upload";
 
 const TABS = { todo: "To do", approved: "Approved", rejected: "Rejected" };
 type Tab = keyof typeof TABS;
@@ -65,7 +67,8 @@ export default function History({ rows, today }: { rows: Row[]; today: string })
     setBusy(false);
     if (!response?.ok) return setError((await response?.json().catch(() => null))?.error ?? "The invoice was not deleted. Please try again.");
     setDeleting(null);
-    notifyDeleted(id, router.refresh);
+    forgetUploads(id);
+    notify({ text: "Invoice deleted." });
     router.refresh();
     list.current?.focus(); // the button that opened the question is about to disappear
   }

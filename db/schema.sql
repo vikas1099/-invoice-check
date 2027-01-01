@@ -27,7 +27,8 @@ create index if not exists events_by_invoice on invoice_events (invoice_id);
 
 -- Version 2. Only adds to the tables above, so it is safe to run on every deploy and over version 1 data.
 alter table invoices add column if not exists exported_at timestamptz; -- the payment file this invoice went into
-alter table invoices add column if not exists deleted_at timestamptz;  -- hidden, but its history is kept
+alter table invoices add column if not exists deleted_at timestamptz;  -- no longer used: deleting used to hide an invoice, and now erases it
+delete from invoices where deleted_at is not null;
 alter table invoices drop constraint if exists invoices_status_check;
 alter table invoices add constraint invoices_status_check check (status in ('extracted', 'review', 'approved', 'rejected'));
 alter table invoice_events drop constraint if exists invoice_events_action_check;

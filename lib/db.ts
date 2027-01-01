@@ -24,20 +24,13 @@ type Db = pg.Pool | pg.PoolClient;
 
 // shortcut: loads every invoice (without files) to check duplicates in one place; filter in SQL past a few thousand rows
 async function allInvoices(db: Db): Promise<InvoiceRow[]> {
-  const { rows } = await db.query(`select ${COLUMNS} from invoices where deleted_at is null order by created_at desc`);
+  const { rows } = await db.query(`select ${COLUMNS} from invoices order by created_at desc`);
   return rows.map(toRow);
 }
-/** Imported payments, and invoices sent for payment here and then deleted: deleting one must not let a copy be paid. */
 async function pastPayments(db: Db): Promise<PastPayment[]> {
-  const { rows } = await db.query(
-    `select id::text, vendor, tax_id, invoice_number, total, paid_on, null as deleted_currency from past_payments
-     union all
-     select id::text, fields->>'vendor_name', fields->>'vendor_tax_id', fields->>'invoice_number', (fields->>'total')::float8,
-       to_char(exported_at at time zone 'Asia/Kolkata', 'YYYY-MM-DD'), coalesce(fields->>'currency', 'INR')
-     from invoices where deleted_at is not null and exported_at is not null`,
-  );
-  return rows;
+  return (await db.query("select id::text, vendor, tax_id, invoice_number, total, paid_on from past_payments order by id")).rows;
 }
+export const hasPastPayments = async () => (await pool().query("select 1 from past_payments limit 1")).rows.length > 0;
 
 async function transaction<T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await pool().connect();
@@ -60,12 +53,6 @@ export type CheckedInvoice = InvoiceRow & { flags: Flag[] };
 export async function listInvoices(): Promise<CheckedInvoice[]> {
   const [rows, past] = await Promise.all([allInvoices(pool()), pastPayments(pool())]);
   return rows.map((row) => ({ ...row, flags: currentFlags(row, rows, past) }));
-}
-
-/** Everything that went into one payment file, including invoices deleted since, so the file never changes. */
-export async function paymentFile(batch: string): Promise<InvoiceRow[]> {
-  const { rows } = await pool().query(`select ${COLUMNS} from invoices where exported_at is not null order by created_at desc`);
-  return rows.map(toRow).filter((row) => row.exported_at === batch);
 }
 
 function currentFlags(row: InvoiceRow, rows: InvoiceRow[], past: PastPayment[]) {
@@ -97,13 +84,13 @@ export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
 
 export async function getFile(id: string) {
   if (!isId(id)) return null;
-  const { rows } = await pool().query("select file_name, file_type, file_data from invoices where id = $1 and deleted_at is null", [id]);
+  const { rows } = await pool().query("select file_name, file_type, file_data from invoices where id = $1", [id]);
   return (rows[0] as { file_name: string; file_type: string; file_data: Buffer } | undefined) ?? null;
 }
 
 /** The same file uploaded before, so it need not be read by the AI again. */
 export async function findByHash(hash: string) {
-  const { rows } = await pool().query("select id, status from invoices where file_hash = $1 and deleted_at is null order by created_at limit 1", [hash]);
+  const { rows } = await pool().query("select id, status from invoices where file_hash = $1 order by created_at limit 1", [hash]);
   return (rows[0] as { id: string; status: InvoiceRow["status"] } | undefined) ?? null;
 }
 
@@ -213,25 +200,19 @@ export const reopen = (id: string, note: string) =>
     await log(client, id, "reopened", { note });
   });
 
-/**
- * Hides the invoice. Its row and history stay in the database, so this can be undone.
- * One waiting for payment loses its approval, so undoing never puts it straight back in line to be paid.
- */
+/** Erases the invoice, its file and its history, so nothing is left to match a later upload. */
 export const deleteInvoice = (id: string) =>
   transaction(async (client) => {
-    const { row } = await lockInvoice(client, id);
-    const status = row.status === "approved" && !row.exported_at ? "review" : row.status;
-    await client.query("update invoices set deleted_at = now(), status = $2 where id = $1", [id, status]);
-    await log(client, id, "deleted");
+    await lockInvoice(client, id);
+    await client.query("delete from invoices where id = $1", [id]);
   });
 
-export const restoreInvoice = (id: string) =>
+/** Erases every invoice, file, decision and imported past payment. */
+export const deleteHistory = () =>
   transaction(async (client) => {
-    if (!isId(id)) throw new Refusal(404, "Invoice not found.");
     await lock(client);
-    const { rowCount } = await client.query("update invoices set deleted_at = null where id = $1 and deleted_at is not null", [id]);
-    if (!rowCount) throw new Refusal(404, "There is no deleted invoice to restore.");
-    await log(client, id, "restored");
+    await client.query("delete from invoices");
+    await client.query("delete from past_payments");
   });
 
 /** Marks every approved invoice as sent for payment, once. Anything found among past payments is held back. */

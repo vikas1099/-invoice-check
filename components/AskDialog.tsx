@@ -7,7 +7,7 @@ export type Question = {
   confirm: string;
   busyLabel: string;
   danger?: boolean;
-  note?: { label: string; required: boolean; value?: string };
+  note?: { label: string; required: boolean; value?: string; mustBe?: string };
 };
 type Props = { question: Question; busy: boolean; error: string; onCancel: () => void; onConfirm: (note: string) => void };
 
@@ -37,7 +37,7 @@ export default function AskDialog({ question, busy, error, onCancel, onConfirm }
         {error && <p className="error" role="alert">{error}</p>}
         <div className="actions">
           <button type="button" className="button" disabled={busy} onClick={onCancel}>Cancel</button>
-          <button type="submit" className={`button ${question.danger ? "danger" : "primary"}`} disabled={busy || (question.note?.required && !note.trim())}>
+          <button type="submit" className={`button ${question.danger ? "danger" : "primary"}`} disabled={busy || (question.note?.required && !note.trim()) || (!!question.note?.mustBe && note.trim() !== question.note.mustBe)}>
             {busy ? question.busyLabel : question.confirm}
           </button>
         </div>

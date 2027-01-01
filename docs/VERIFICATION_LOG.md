@@ -51,6 +51,8 @@ In automated Edge windows, the PDF beside the form was often cut off or blank. I
 
 Added after the runs above: a delete button on every row, including invoices already sent for payment. `npm test`: 33 tests, all passed. An automated Chrome browser deleted new, approved, rejected and paid invoices on a local production build, used Undo, and then added a copy of a deleted paid invoice, which was blocked. The pages did not scroll sideways at six widths from 320 to 1440 pixels. The invoices were loaded directly, not read by the AI.
 
+**Changed later:** deleting now erases an invoice for good, with no Undo, because a deleted invoice kept showing up as a duplicate when its file was uploaded again. "Delete history" erases everything, after typing DELETE. `npm test`: 40 tests, all passed. In Chrome, on a local production build, an invoice was approved, sent for payment, deleted and added again with no duplicate warning.
+
 ### GST rates
 
 Added after the runs above, with sample 9 (`9-two-gst-rates.pdf`: CGST and SGST at 9% and 2.5%). `npm test`: 36 tests, all passed. In an automated Chrome browser on a local production build, the rates were shown, a wrong rate was questioned, a corrected one passed, and an invoice saved before this change could still be approved.

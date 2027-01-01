@@ -79,8 +79,7 @@ export const decisionSchema = z.object({
 
 /** Actions that do not touch the fields. */
 export const reopenSchema = z.object({ action: z.literal("reopen"), note: note.min(1, "Give a reason.") });
-export const restoreSchema = z.object({ action: z.literal("restore") });
-export const actionSchema = z.discriminatedUnion("action", [decisionSchema, reopenSchema, restoreSchema]);
+export const actionSchema = z.discriminatedUnion("action", [decisionSchema, reopenSchema]);
 
 export type Fields = z.infer<typeof fieldsSchema>;
 export type Extraction = z.infer<typeof extractionSchema>;
@@ -99,7 +98,7 @@ export type InvoiceRow = {
 };
 export type InvoiceEvent = {
   id: string;
-  action: "uploaded" | "edited" | "review" | "approved" | "rejected" | "reopened" | "exported" | "deleted" | "restored" | "gst_read";
+  action: "uploaded" | "edited" | "review" | "approved" | "rejected" | "reopened" | "exported" | "gst_read" | "deleted" | "restored";
   details: { model?: string; note?: string; changes?: Change[]; confirmed?: string[]; reasons?: string[] };
   created_at: string;
 };
@@ -110,6 +109,5 @@ export type PastPayment = {
   invoice_number: string;
   total: number | null;
   paid_on: string | null;
-  deleted_currency?: string | null; // set only for an invoice sent for payment here and then deleted
 };
 export type Change = { field: string; from: unknown; to: unknown };

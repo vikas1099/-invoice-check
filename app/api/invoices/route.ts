@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createInvoice, findByHash } from "@/lib/db";
+import { createInvoice, deleteHistory, findByHash } from "@/lib/db";
 import { readInvoice, ReadError } from "@/lib/gemini";
 
 export const maxDuration = 200;
@@ -34,5 +34,16 @@ export async function POST(request: Request) {
     if (error instanceof ReadError) return fail(error.status, error.message);
     console.error(error);
     return fail(500, "Something went wrong and the invoice was not saved. Please try again.");
+  }
+}
+
+/** Deletes all history. The page asks the clerk to type DELETE first. */
+export async function DELETE() {
+  try {
+    await deleteHistory();
+    return Response.json({ deleted: true });
+  } catch (error) {
+    console.error(error);
+    return Response.json({ error: "The history was not deleted. Please try again." }, { status: 500 });
   }
 }

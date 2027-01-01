@@ -33,7 +33,7 @@ The questions I would still ask, and what each answer would change, are in [Ques
 5. The clerk approves it, sends it for review, or rejects it with a reason. Every edit and decision goes into the invoice's history.
 6. Approved invoices are exported for payment as a CSV file, once only.
 
-Mistakes can be undone. An approval or rejection can be reopened with a reason, and a deleted invoice can be brought back straight away.
+An approval or rejection can be reopened with a reason. Deleting an invoice erases it for good, and "Delete history" erases everything.
 
 Some checks run quietly and only speak up when something is wrong:
 
@@ -59,7 +59,7 @@ For the database, use either of these:
 
 Then run `npm run dev` and open http://localhost:3000.
 
-To deploy, import the repo into Vercel, add a Neon database, and set `GEMINI_API_KEY`. Each deployment updates the tables (`vercel-build` in `package.json`) and never deletes data. Invoices approved in version 1 will be in the first payment export, because version 1 did not record what had been sent.
+To deploy, import the repo into Vercel, add a Neon database, and set `GEMINI_API_KEY`. Each deployment updates the tables (`vercel-build` in `package.json`) and keeps your invoices. It only erases those already deleted in an earlier version, which used to hide them. Invoices approved in version 1 will be in the first payment export, because version 1 did not record what had been sent.
 
 ### What stops an approval
 
@@ -85,10 +85,9 @@ Every approval also needs the clerk to confirm they compared the vendor, number 
 - **Code does the adding, not the AI.** Many invoices print the GST percentage beside each item and no total tax. The AI copies each one, and code joins them and works out the total.
 - **Both readings are kept.** The AI's original values stay next to the clerk's, so every change is visible.
 - **A backup model.** When the main Gemini model is busy, slow or out of quota, a lighter one reads the invoice. The history shows which was used.
-- **Deleting never forgets a payment.** Any invoice can be deleted from the list. If it was already sent for payment, it still counts in the duplicate check, so a second copy stays blocked. If it was only approved, it loses the approval, and undoing the delete brings it back for review.
+- **Deleting really deletes.** The invoice, its file and its history are erased, and the same file can be uploaded again as new. The cost is that the tool forgets a deleted payment, so the question before deleting says so. To keep an invoice out of payment but still on record, reject it instead.
 - **Undoing goes back to review, never straight to approved.** The checks and the comparison have to be done again.
-- **Export is a separate step that happens once.** Approving says the invoice is correct; exporting says it has gone to be paid. An exported invoice cannot be exported again or reopened. If it is deleted, it stays in its payment file. The same file can be downloaded again if it is lost.
-- **Delete only hides.** The row, file and history stay in the database, so a mistake can be undone and the record is not lost.
+- **Export is a separate step that happens once.** Approving says the invoice is correct; exporting says it has gone to be paid. An exported invoice cannot be exported again or reopened. The same file can be downloaded again if it is lost, without any invoices deleted since.
 - **One app and three tables.** Original files are stored in Postgres to avoid another service.
 
 ### Known limits
@@ -96,8 +95,8 @@ Every approval also needs the clerk to confirm they compared the vendor, number 
 - A clear but misread invoice number can pass every check. That is why the clerk must compare it.
 - The main model allowed 20 free requests a day when I tested it. After that the backup model does the reading, and it made more mistakes on the poor scan.
 - Warnings about poor scans and planted instructions depend on the AI noticing them.
-- No login, so the history shows what was done but not who did it. Visitors to the demo share one list. Any of them can open the others' uploads, delete invoices, or run the export.
-- Deleted files stay in the database, and there is no screen to remove them for good.
+- No login, so the history shows what was done but not who did it. Visitors to the demo share one list. Any of them can open the others' uploads, delete one invoice or the whole history, or run the export.
+- Once an invoice sent for payment is deleted, a second copy of it is no longer caught. Real use would need a rule on who may delete, and how long to keep records.
 - "Export for payment" only makes a CSV file. If nobody pays from it, the tool does not know and nobody is told.
 - Past payments are matched by vendor name or GSTIN, together with the invoice number. A vendor spelt differently, with no GSTIN in the file, may only raise a "possible duplicate" or be missed.
 - A valid check digit means the GSTIN was probably read correctly. It does not prove that the GSTIN is registered or belongs to that supplier.
@@ -112,7 +111,7 @@ Every approval also needs the clerk to confirm they compared the vendor, number 
 
 ## How I checked it works
 
-- `npm test` covers each rule, rounding, CSV import and export, undo and delete, exporting once, and moving version 1 data to version 2.
+- `npm test` covers each rule, rounding, CSV import and export, undoing an approval, deleting, exporting once, and moving version 1 data to version 2.
 - `npm run verify` sends nine invoices through the running app and compares every field with an answer key. The key comes from the script that made the invoices, not from the AI. Start from an empty database: `npm run db:reset` deletes all invoices.
 - Results and mistakes are in the [verification log](docs/VERIFICATION_LOG.md).
 

@@ -7,13 +7,14 @@ import type { InvoiceDetail } from "@/lib/db";
 import { gstRates } from "@/lib/gst";
 import AskDialog, { type Question } from "./AskDialog";
 import Comparison from "./Comparison";
-import { deleteQuestion, notifyDeleted } from "./deleting";
+import { deleteQuestion } from "./deleting";
 import Icon, { type IconName } from "./Icon";
 import InvoiceFields, { toFields, toForm, type Form } from "./InvoiceFields";
 import InvoiceHistory, { formatTime } from "./InvoiceHistory";
 import Menu, { type MenuItem } from "./Menu";
 import { readGst } from "./readGst";
 import { notify } from "./Toaster";
+import { forgetUploads } from "./Upload";
 
 type Action = "save" | "approve" | "review" | "reject" | "reopen" | "delete";
 type Verdict = { tone: "ok" | "warn" | "bad" | "neutral"; icon: IconName; title: string; text: string };
@@ -139,7 +140,8 @@ export default function InvoiceReview({ initial, children }: { initial: InvoiceD
         return notify({ text: action === "save" ? "Saved and checked again." : "Reopened. This invoice is now in review." });
       }
       if (action === "delete") {
-        notifyDeleted(invoice.id, router.refresh);
+        forgetUploads(invoice.id);
+        notify({ text: "Invoice deleted." });
         router.push("/");
       } else {
         notify({ text: `${DONE[action]} ${result.nextId ? "Here is the next invoice." : "No new invoices are left."}` });

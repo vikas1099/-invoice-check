@@ -73,6 +73,9 @@ async function read({ key, file }: Item) {
   startNext();
 }
 
+/** Drops finished files from the list when their invoices are deleted: one invoice, or all of them. */
+export const forgetUploads = (id?: string) => setItems(items.filter((item) => isActive(item) || (id !== undefined && item.id !== id)));
+
 const retry = (key: number) => { update(key, { state: "waiting", error: undefined }); startNext(); };
 
 async function trySample() {
