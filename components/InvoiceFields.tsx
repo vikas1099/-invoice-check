@@ -2,29 +2,33 @@
 import { FIELD_LABELS, flagField } from "@/lib/checks";
 import type { CheckedInvoice } from "@/lib/db";
 import type { ConfidenceField, Fields } from "@/lib/schema";
+import GstBreakdown from "./GstBreakdown";
 import Icon from "./Icon";
 
 // Form values are text while being edited, and converted when saved.
 type Line = { description: string; quantity: string; unit_price: string; amount: string };
-export type Form = Record<keyof Omit<Fields, "line_items">, string> & { line_items: Line[] };
+type GstRow = { type: string; rate: string; taxable_value: string; amount: string };
+type Lists = "line_items" | "tax_lines";
+export type Form = Record<keyof Omit<Fields, Lists>, string> & { line_items: Line[]; tax_lines: GstRow[] };
 
 const str = (value: unknown) => (value === null || value === undefined ? "" : String(value));
 // 18.5 reads better as 18.50, but a unit price such as 0.125 must keep its digits.
 const moneyStr = (value: number | null) =>
   value === null ? "" : Number(value.toFixed(2)) === value ? value.toFixed(2) : String(value);
 export const toForm = (f: Fields): Form => ({
-  ...(Object.fromEntries(Object.entries(f).map(([k, v]) => [k, str(v)])) as Omit<Form, "line_items">),
+  ...(Object.fromEntries(Object.entries(f).map(([k, v]) => [k, str(v)])) as Omit<Form, Lists>),
   subtotal: moneyStr(f.subtotal),
   tax: moneyStr(f.tax),
   other_charges: moneyStr(f.other_charges),
   total: moneyStr(f.total),
+  tax_lines: f.tax_lines.map((t) => ({ type: t.type, rate: str(t.rate), taxable_value: moneyStr(t.taxable_value), amount: moneyStr(t.amount) })),
   line_items: f.line_items.map((l) => ({
     description: str(l.description), quantity: str(l.quantity), unit_price: moneyStr(l.unit_price), amount: moneyStr(l.amount),
   })),
 });
 const textOrNull = (value: string) => value.trim() || null;
 function numberOrNull(value: string, label: string) {
-  const clean = value.replace(/[₹£,\s]/g, "");
+  const clean = value.replace(/[₹£,%\s]/g, "");
   if (!clean) return null;
   if (!/^-?(\d+\.?\d*|\.\d+)$/.test(clean)) throw new Error(`${label} must be a number.`);
   return Number(clean);
@@ -46,6 +50,12 @@ export const toFields = (f: Form): Fields => ({
   })),
   subtotal: numberOrNull(f.subtotal, "Subtotal"),
   tax: numberOrNull(f.tax, "Tax"),
+  tax_lines: f.tax_lines.map((t, i) => ({
+    type: t.type as Fields["tax_lines"][number]["type"],
+    rate: numberOrNull(t.rate, `GST row ${i + 1} rate`),
+    taxable_value: numberOrNull(t.taxable_value, `GST row ${i + 1} taxable value`),
+    amount: numberOrNull(t.amount, `GST row ${i + 1} amount`),
+  })),
   other_charges: numberOrNull(f.other_charges, "Other charges"),
   total: numberOrNull(f.total, "Total"),
 });
@@ -68,7 +78,7 @@ export default function InvoiceFields({ invoice, form, disabled, locked, onChang
       <span className={`hint confidence ${level}`}>{level === "low" ? "Low" : "Medium"} confidence</span>
     );
   };
-  const input = (field: Exclude<keyof Form, "line_items" | "document_type">, props: React.ComponentProps<"input"> = {}) => {
+  const input = (field: Exclude<keyof Form, Lists | "document_type">, props: React.ComponentProps<"input"> = {}) => {
     const edited = JSON.stringify(invoice.fields[field]) !== JSON.stringify(ai[field]);
     return (
       <div className="field">
@@ -133,6 +143,8 @@ export default function InvoiceFields({ invoice, form, disabled, locked, onChang
           </button>
         )}
       </div>
+
+      <GstBreakdown invoice={invoice} rows={form.tax_lines} disabled={disabled} locked={locked} onChange={(tax_lines) => onChange({ tax_lines })} />
 
       <div className="fields totals">
         {input("subtotal", { inputMode: "decimal", className: "num" })}

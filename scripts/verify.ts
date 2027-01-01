@@ -32,11 +32,18 @@ function compare(expected: Fields, actual: Fields) {
     checked++;
     if (clean(want) !== clean(got)) wrong.push(`${name}: expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`);
   };
-  for (const key of Object.keys(expected) as (keyof Fields)[]) if (key !== "line_items") check(key, expected[key], actual[key]);
+  for (const key of Object.keys(expected) as (keyof Fields)[]) if (key !== "line_items" && key !== "tax_lines") check(key, expected[key], actual[key]);
   check("line count", expected.line_items.length, actual.line_items.length);
   expected.line_items.forEach((line, i) => {
     for (const key of Object.keys(line) as (keyof typeof line)[]) check(`line ${i + 1} ${key}`, line[key], actual.line_items[i]?.[key]);
   });
+  // Rows may come in any order, so they are matched by type and rate.
+  check("GST row count", expected.tax_lines.length, actual.tax_lines.length);
+  for (const want of expected.tax_lines) {
+    const got = actual.tax_lines.find((t) => t.type === want.type && t.rate === want.rate);
+    check(`${want.type} ${want.rate}%`, want.amount, got?.amount);
+    if (want.taxable_value !== null) check(`${want.type} ${want.rate}% taxable value`, want.taxable_value, got?.taxable_value);
+  }
   return { wrong, checked };
 }
 

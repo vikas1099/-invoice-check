@@ -76,7 +76,7 @@
 .confidence.low { color: var(--bad); font-weight: 600; }
 .details h3 { margin: 0; font-size: 1.05rem; font-weight: 650; }
 .lines-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; }
-#line_items { border-radius: 8px; }
+#line_items, #tax_lines { border-radius: 8px; }
 .lines { table-layout: fixed; }
 .lines td { padding: 4px 8px 4px 0; }
 .lines td:last-child { padding-right: 0; }

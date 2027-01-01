@@ -8,7 +8,7 @@
 
 I built a web tool that helps a council clerk decide whether an invoice is safe to approve. The clerk uploads PDFs or scans, and AI reads the vendor, invoice number, dates, line items and totals. These appear beside the original document.
 
-The AI only reads. Ordinary, tested code checks the sums, dates, missing fields, GSTIN, amount in words and duplicates, then shows what passed and what needs a human look. The clerk can correct a misread value, then approve, send for review, or reject with a reason. Every change is recorded.
+The AI only reads. Ordinary, tested code checks the sums, dates, missing fields, GSTIN, GST rates, amount in words and duplicates, then shows what passed and what needs a human look. The clerk can correct a misread value, then approve, send for review, or reject with a reason. Every change is recorded.
 
 Version 2 adds the steps around that decision. New invoices wait in a list, most urgent first. Past payments can be imported, so older duplicates are found too. Approved invoices are exported for payment once only. Approvals can be undone until then. Any invoice can be deleted and brought back, and one already sent for payment still blocks a second copy after it is deleted.
 

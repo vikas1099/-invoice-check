@@ -16,6 +16,7 @@ function pool() {
 const COLUMNS = "id, file_name, file_type, file_hash, ai_data, fields, status, created_at, exported_at";
 const toRow = (r: Omit<InvoiceRow, "created_at" | "exported_at"> & { created_at: Date; exported_at: Date | null }): InvoiceRow => ({
   ...r,
+  fields: { ...r.fields, tax_lines: r.fields.tax_lines ?? [] }, // saved before GST rows were read
   created_at: r.created_at.toISOString(),
   exported_at: r.exported_at?.toISOString() ?? null,
 });

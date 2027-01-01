@@ -2,7 +2,7 @@
 
 ## Method
 
-`scripts/make_samples.py` builds eight fictional invoices and an answer key from the same data. `npm run verify` uploads each one through the running app and compares every field. The answer key never comes from the AI. "Passed" means the expected warnings appeared, or that nothing blocked approval when nothing should. The database must be empty first, because a file that is already there is refused.
+`scripts/make_samples.py` builds nine fictional invoices and an answer key from the same data. `npm run verify` uploads each one through the running app and compares every field. The answer key never comes from the AI. "Passed" means the expected warnings appeared, or that nothing blocked approval when nothing should. The database must be empty first, because a file that is already there is refused.
 
 ## Version 2
 
@@ -50,6 +50,18 @@ In automated Edge windows, the PDF beside the form was often cut off or blank. I
 ### Deleting from the list
 
 Added after the runs above: a delete button on every row, including invoices already sent for payment. `npm test`: 33 tests, all passed. An automated Chrome browser deleted new, approved, rejected and paid invoices on a local production build, used Undo, and then added a copy of a deleted paid invoice, which was blocked. The pages did not scroll sideways at six widths from 320 to 1440 pixels. The invoices were loaded directly, not read by the AI.
+
+### GST rates
+
+Added after the runs above, with sample 9 (`9-two-gst-rates.pdf`: CGST and SGST at 9% and 2.5%). `npm test`: 36 tests, all passed. In an automated Chrome browser on a local production build, the rates were shown, a wrong rate was questioned, a corrected one passed, and an invoice saved before this change could still be approved.
+
+Those invoices were loaded from the answer key. All nine samples were then read by Gemini on 1 January 2027, on a local computer. The backup model (`gemini-3.5-flash-lite`) read them all, because the main model timed out and then reached its free daily limit. **The main model has not been tested on GST rates.**
+
+- **GST:** every type, rate and amount was right on all nine samples, including the four rows on sample 9 (30/30 fields).
+- **Sample 1** failed at first because both models were unavailable, so sample 2 had no original to match. Both were run again: sample 1 was approved, and sample 2 was blocked as its duplicate.
+- **Sample 4**, the faint scan, was read as `HP/2026/873` instead of `HP-000873`, with the wrong GSTIN. The poor scan and GSTIN warnings both appeared.
+- **Taxable value:** when it was not printed beside the rate, the AI often filled in the subtotal. That was correct here, but it is not what the prompt asks for.
+- **Two more made-up invoices** print IGST beside each line, below the lines and in a summary table. One has a single rate and one has 18% and 5%. Both were read correctly, with nothing counted twice. They are not in the sample folder.
 
 ## Version 1: final run, 1 January 2027, on a local computer
 

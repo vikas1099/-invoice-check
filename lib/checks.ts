@@ -27,6 +27,7 @@ export const FIELD_LABELS: Record<string, string> = {
   line_items: "Line items",
   subtotal: "Subtotal",
   tax: "Tax",
+  tax_lines: "GST",
   other_charges: "Other charges",
   total: "Total",
 };
@@ -151,6 +152,49 @@ function checkFields(f: Fields, today: string): Flag[] {
   return flags;
 }
 
+const isHalf = (type: string) => type === "SGST" || type === "UTGST"; // the state's half, which must equal CGST
+
+/** One line of text for the history and the spreadsheet: "CGST 9%: 810.00; SGST 9%: 810.00". */
+export const gstText = (rows: Fields["tax_lines"]) =>
+  rows.map((r) => `${r.type}${r.rate === null ? "" : ` ${r.rate}%`}: ${r.amount?.toFixed(2) ?? "-"}`).join("; ");
+
+/** Tax as a percentage of the subtotal, for invoices with no printed rate. */
+export const effectiveRate = (f: Fields) =>
+  f.tax !== null && f.subtotal ? Math.round((f.tax / f.subtotal) * 10_000) / 100 : null;
+
+/** Suppliers round GST in different ways, so a rupee either way is allowed. The total itself is still checked to the paisa. */
+function checkGst(f: Fields): Flag[] {
+  const flags: Flag[] = [];
+  const rows = f.tax_lines;
+  const confirm = (code: string, message: string) => flags.push({ code, level: "confirm", message });
+  const show = (paise: number) => formatMoney(paise / 100, f.currency);
+  const off = (a: number, b: number) => Math.abs(a - b) > 100;
+  const sum = (match: (type: string) => boolean) => rows.filter((r) => match(r.type)).reduce((total, r) => total + toPaise(r.amount ?? 0), 0);
+
+  const all = sum(() => true);
+  if (rows.length && f.tax !== null && rows.every((r) => r.amount !== null) && off(all, toPaise(f.tax)))
+    confirm(`gst_sum:${all}:${f.tax}`, `The GST rows add up to ${show(all)}, but the tax says ${show(toPaise(f.tax))}.`);
+
+  // With one rate per type, a rate with no printed taxable value applies to the whole subtotal, with or without other charges.
+  const oneRate = new Set(rows.map((r) => r.type)).size === rows.length;
+  rows.forEach((r, i) => {
+    if (r.rate === null || r.amount === null) return;
+    const whole = oneRate && r.type !== "CESS" && f.subtotal !== null ? [f.subtotal, f.subtotal + (f.other_charges ?? 0)] : [];
+    const expected = (r.taxable_value !== null ? [r.taxable_value] : whole).map((base) => toPaise((base * r.rate!) / 100));
+    if (expected.length && expected.every((value) => off(value, toPaise(r.amount!))))
+      confirm(`gst_rate:${i}:${r.rate}:${r.amount}`, `${r.type} at ${r.rate}% should be ${show(expected[0])}, but the invoice says ${show(toPaise(r.amount))}.`);
+  });
+
+  const central = sum((type) => type === "CGST");
+  const state = sum(isHalf);
+  const split = rows.some((r) => r.type === "CGST" || isHalf(r.type));
+  if (split && rows.some((r) => r.type === "IGST"))
+    confirm("gst_mixed", "The invoice has IGST as well as CGST or SGST. One sale normally has one or the other.");
+  if (split && off(central, state))
+    confirm(`gst_halves:${central}:${state}`, `CGST is ${show(central)}, but SGST is ${show(state)}. They should be equal.`);
+  return flags;
+}
+
 function checkReading(f: Fields, ai: Extraction): Flag[] {
   const flags: Flag[] = [];
   const confirm = (code: string, message: string) => flags.push({ code, level: "confirm", message });
@@ -245,6 +289,7 @@ export function checkDuplicates(row: InvoiceRow, others: InvoiceRow[], past: Pas
 export const runChecks = (row: InvoiceRow, others: InvoiceRow[], past: PastPayment[] = [], today = todayInIndia()): Flag[] => [
   ...checkDuplicates(row, others, past),
   ...checkFields(row.fields, today),
+  ...checkGst(row.fields),
   ...checkReading(row.fields, row.ai_data),
 ];
 
@@ -252,6 +297,7 @@ const CHECKLIST: { ok: string; bad: string; codes: RegExp }[] = [
   { ok: "No duplicate found", bad: "Duplicate", codes: /^(possible_)?duplicate/ },
   { ok: "All details present", bad: "Details", codes: /^(missing|total_not_positive|not_invoice|invoice_count)/ },
   { ok: "Sums match", bad: "Sums", codes: /^(line|total_sum|words)/ },
+  { ok: "GST adds up", bad: "GST", codes: /^gst_/ },
   { ok: "Dates make sense", bad: "Dates", codes: /^(invalid|future|due_before|ambiguous)/ },
   { ok: "GSTIN is valid", bad: "GSTIN", codes: /^gstin/ },
   { ok: "Clear to read", bad: "Reading", codes: /^(confidence|scan_quality|instructions|alterations|edited|currency)/ },
@@ -259,7 +305,7 @@ const CHECKLIST: { ok: string; bad: string; codes: RegExp }[] = [
 
 /** What passed as well as what did not, for the summary at the top of an invoice. */
 export const checklist = (flags: Flag[], f: Fields) =>
-  CHECKLIST.filter((item) => item.bad !== "GSTIN" || f.vendor_tax_id).map(({ ok, bad, codes }) => {
+  CHECKLIST.filter((item) => (item.bad !== "GSTIN" || f.vendor_tax_id) && (item.bad !== "GST" || f.tax_lines.length)).map(({ ok, bad, codes }) => {
     const found = flags.filter((flag) => codes.test(flag.code));
     const level = found.some((flag) => flag.level === "block") ? "block" : found.length ? "confirm" : "ok";
     return { label: level === "ok" ? ok : bad, level } as { label: string; level: "ok" | Flag["level"] };
@@ -270,6 +316,7 @@ export function flagField(code: string): string | null {
   const [kind, detail] = code.split(":");
   if (["missing", "confidence", "ambiguous", "edited"].includes(kind)) return detail.split(",")[0];
   if (["line_math", "line_missing"].includes(kind)) return `line-${detail}`;
+  if (kind.startsWith("gst_")) return "tax_lines";
   const fields: Record<string, string> = {
     gstin: "vendor_tax_id", words: "total", total_sum: "total", total_not_positive: "total", lines_sum: "subtotal", currency: "currency",
     not_invoice: "document_type", invoice_count: "invoice_count", invalid_date: "invoice_date", future_date: "invoice_date",

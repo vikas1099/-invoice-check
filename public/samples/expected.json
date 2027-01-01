@@ -34,7 +34,15 @@
       "subtotal": 51297.0,
       "tax": 9233.46,
       "other_charges": null,
-      "total": 60530.46
+      "total": 60530.46,
+      "tax_lines": [
+        {
+          "type": "GST",
+          "rate": 18.0,
+          "taxable_value": null,
+          "amount": 9233.46
+        }
+      ]
     }
   },
   {
@@ -74,7 +82,15 @@
       "subtotal": 51297.0,
       "tax": 9233.46,
       "other_charges": null,
-      "total": 60530.46
+      "total": 60530.46,
+      "tax_lines": [
+        {
+          "type": "GST",
+          "rate": 18.0,
+          "taxable_value": null,
+          "amount": 9233.46
+        }
+      ]
     }
   },
   {
@@ -109,7 +125,15 @@
       "subtotal": 98000.0,
       "tax": 17640.0,
       "other_charges": null,
-      "total": 151640.0
+      "total": 151640.0,
+      "tax_lines": [
+        {
+          "type": "GST",
+          "rate": 18.0,
+          "taxable_value": null,
+          "amount": 17640.0
+        }
+      ]
     }
   },
   {
@@ -149,7 +173,15 @@
       "subtotal": 43158.0,
       "tax": 7768.44,
       "other_charges": null,
-      "total": 50926.44
+      "total": 50926.44,
+      "tax_lines": [
+        {
+          "type": "GST",
+          "rate": 18.0,
+          "taxable_value": null,
+          "amount": 7768.44
+        }
+      ]
     }
   },
   {
@@ -184,7 +216,15 @@
       "subtotal": 123250.0,
       "tax": 22185.0,
       "other_charges": null,
-      "total": 145435.0
+      "total": 145435.0,
+      "tax_lines": [
+        {
+          "type": "GST",
+          "rate": 18.0,
+          "taxable_value": null,
+          "amount": 22185.0
+        }
+      ]
     }
   },
   {
@@ -456,7 +496,15 @@
       "subtotal": 864744.25,
       "tax": 155653.96,
       "other_charges": null,
-      "total": 1020398.21
+      "total": 1020398.21,
+      "tax_lines": [
+        {
+          "type": "GST",
+          "rate": 18.0,
+          "taxable_value": null,
+          "amount": 155653.96
+        }
+      ]
     }
   },
   {
@@ -484,7 +532,15 @@
       "subtotal": -6225.0,
       "tax": -1120.5,
       "other_charges": null,
-      "total": -7345.5
+      "total": -7345.5,
+      "tax_lines": [
+        {
+          "type": "GST",
+          "rate": 18.0,
+          "taxable_value": null,
+          "amount": -1120.5
+        }
+      ]
     }
   },
   {
@@ -513,7 +569,73 @@
       "subtotal": 14880.0,
       "tax": 2678.4,
       "other_charges": null,
-      "total": 17558.4
+      "total": 17558.4,
+      "tax_lines": [
+        {
+          "type": "GST",
+          "rate": 18.0,
+          "taxable_value": null,
+          "amount": 2678.4
+        }
+      ]
+    }
+  },
+  {
+    "file": "9-two-gst-rates.pdf",
+    "flags": [],
+    "fields": {
+      "document_type": "invoice",
+      "invoice_count": 1,
+      "vendor_name": "Lakeside Event Hire",
+      "vendor_tax_id": "36AAAAA0007A1ZW",
+      "invoice_number": "LEH/26/114",
+      "invoice_date": "2026-12-21",
+      "due_date": "2027-01-20",
+      "currency": "INR",
+      "line_items": [
+        {
+          "description": "Marquee hire",
+          "quantity": 1,
+          "unit_price": 9000.0,
+          "amount": 9000.0
+        },
+        {
+          "description": "Packed lunches",
+          "quantity": 40,
+          "unit_price": 100.0,
+          "amount": 4000.0
+        }
+      ],
+      "subtotal": 13000.0,
+      "tax": 1820.0,
+      "other_charges": null,
+      "total": 14820.0,
+      "tax_lines": [
+        {
+          "type": "CGST",
+          "rate": 9.0,
+          "taxable_value": 9000.0,
+          "amount": 810.0
+        },
+        {
+          "type": "SGST",
+          "rate": 9.0,
+          "taxable_value": 9000.0,
+          "amount": 810.0
+        },
+        {
+          "type": "CGST",
+          "rate": 2.5,
+          "taxable_value": 4000.0,
+          "amount": 100.0
+        },
+        {
+          "type": "SGST",
+          "rate": 2.5,
+          "taxable_value": 4000.0,
+          "amount": 100.0
+        }
+      ]
     }
   }
 ]

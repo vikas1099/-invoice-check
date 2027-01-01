@@ -1,4 +1,4 @@
-import { FIELD_LABELS } from "@/lib/checks";
+import { FIELD_LABELS, gstText } from "@/lib/checks";
 import type { Fields, InvoiceEvent } from "@/lib/schema";
 
 const EVENT_LABELS: Record<InvoiceEvent["action"], string> = {
@@ -12,6 +12,7 @@ export const formatTime = (iso: string) =>
 function describe(field: string, value: unknown) {
   if (field === "line_items")
     return (value as Fields["line_items"]).map((l) => `${l.description ?? "No description"}: ${l.quantity ?? "-"} x ${l.unit_price ?? "-"} = ${l.amount ?? "-"}`).join("; ") || "empty";
+  if (field === "tax_lines") return gstText(value as Fields["tax_lines"]) || "empty";
   return String(value ?? "") || "empty";
 }
 

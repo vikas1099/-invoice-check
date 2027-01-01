@@ -4,6 +4,8 @@ const text = z.string().trim().max(300).nullable();
 const money = z.number().finite().min(-100_000_000).max(100_000_000).nullable();
 const isoDate = z.string().trim().max(20).nullable();
 
+export const TAX_TYPES = ["CGST", "SGST", "UTGST", "IGST", "CESS", "GST", "OTHER"] as const;
+
 export const fieldsSchema = z.object({
   document_type: z.enum(["invoice", "credit_note", "statement", "other"]),
   invoice_count: z.number().int().min(0).max(1000).describe("How many separate invoices are in this file"),
@@ -17,7 +19,17 @@ export const fieldsSchema = z.object({
     .array(z.object({ description: text, quantity: money, unit_price: money, amount: money }))
     .max(500),
   subtotal: money.describe("Total before tax"),
-  tax: money,
+  tax: money.describe("Total tax: all GST added together, as printed"),
+  tax_lines: z
+    .array(z.object({
+      type: z.enum(TAX_TYPES).describe("GST when it is not split into CGST, SGST, UTGST or IGST"),
+      rate: z.number().min(0).max(100).nullable().describe("The printed percentage for this type, for example 9"),
+      taxable_value: money.describe("The value this rate applies to, only if printed"),
+      amount: money.describe("The tax for this type and rate"),
+    }))
+    .max(50)
+    .default([]) // invoices saved before this was read have none
+    .describe("One row for each tax type and percentage"),
   other_charges: money.describe("Delivery or similar charges outside the line items; discounts are negative"),
   total: money.describe("Total payable including tax"),
 });

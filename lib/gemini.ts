@@ -13,6 +13,7 @@ Rules:
 - Include every line item from every page, in order. Do not include subtotal, tax or total rows as line items.
 - Amounts may use Indian digit grouping: 2,70,000.00 is 270000.
 - The GSTIN is the 15-character code only, without its label.
+- For tax_lines, give one row for each tax type and percentage, such as CGST 9%, SGST 9% and CGST 2.5%. If the same tax appears both beside the line items and in a summary, use the summary only, so nothing is counted twice. If a type and rate appear only beside line items, use one row per line item. Leave out total rows, and leave a percentage null if none is printed.
 - Use negative numbers for discounts and credits.
 - If a value is crossed out and replaced, return the replacement and set has_alterations to true.
 - Confidence describes how clearly you could read each field: high only when it is fully legible and unambiguous, medium when slightly unclear, low when you are unsure.
@@ -22,7 +23,7 @@ Rules:
 // Gemini rejects schemas with many length and range limits. They are still enforced when the reply is parsed below.
 const RESPONSE_SCHEMA = z.toJSONSchema(extractionSchema, {
   override: ({ jsonSchema }) => {
-    for (const limit of ["maxLength", "minimum", "maximum", "maxItems"] as const) delete jsonSchema[limit];
+    for (const limit of ["maxLength", "minimum", "maximum", "maxItems", "default"] as const) delete jsonSchema[limit];
   },
 });
 

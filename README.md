@@ -26,7 +26,7 @@ The questions I would still ask, and what each answer would change, are in [Ques
 
 ## What I built and how to run it
 
-1. The clerk uploads one or more invoices. Gemini returns the fields, line items and its confidence in each field.
+1. The clerk uploads one or more invoices. Gemini returns the fields, line items, GST rates and its confidence in each field.
 2. New invoices wait in a to-do list, with overdue and soonest due first.
 3. Each invoice opens beside its original document, with a short checklist of what passed and what did not. Choosing a warning jumps to the field it is about.
 4. The clerk corrects misread values, and the checks run again.
@@ -39,6 +39,7 @@ Some checks run quietly and only speak up when something is wrong:
 
 - **Same file again:** refused before the AI reads it, with a link to the first copy.
 - **GSTIN check digit:** the last character is worked out from the other 14, which catches most misreadings.
+- **GST rates:** each type and percentage (CGST, SGST, UTGST, IGST, cess) is listed. Rate x taxable value must give the tax, the rows must add up to the tax total, and CGST must equal SGST. A difference of up to a rupee is allowed, because suppliers round differently.
 - **Amount in words:** compared with the total when the invoice prints one.
 - **Past payments:** imported payments are searched for duplicates, and searched again before an export.
 
@@ -71,6 +72,7 @@ To deploy, import the repo into Vercel, add a Neon database, and set `GEMINI_API
 | **Duplicate:** same file, or same supplier and number, here or in past payments | Possible duplicate, or a currency other than INR |
 | | The GSTIN is not valid |
 | | The amount in words differs from the total |
+| | The GST rows do not add up, or mix IGST with CGST or SGST |
 | | Poor scan, or text aimed at AI systems |
 
 Every approval also needs the clerk to confirm they compared the vendor, number and total with the document.
@@ -103,12 +105,14 @@ Every approval also needs the clerk to confirm they compared the vendor, number 
 - Invoices with a discount on individual lines are blocked, because quantity x price will not match the amount.
 - The checks load all invoices each time, and files sit in the database. Both are fine for a demo, not for years of records.
 - Google may use free-tier content to improve its products. Real invoices would need a paid tier and a data protection review.
+- GST rates are checked for arithmetic only. The tool does not know which rate a product should have, or whether the two states call for IGST or for CGST and SGST.
+- Invoices read before GST rates were added show a rate worked out from the tax and subtotal, marked as calculated.
 - No TIFF files, purchase order matching or bank detail checks.
 
 ## How I checked it works
 
 - `npm test` covers each rule, rounding, CSV import and export, undo and delete, exporting once, and moving version 1 data to version 2.
-- `npm run verify` sends eight invoices through the running app and compares every field with an answer key. The key comes from the script that made the invoices, not from the AI. Start from an empty database: `npm run db:reset` deletes all invoices.
+- `npm run verify` sends nine invoices through the running app and compares every field with an answer key. The key comes from the script that made the invoices, not from the AI. Start from an empty database: `npm run db:reset` deletes all invoices.
 - Results and mistakes are in the [verification log](docs/VERIFICATION_LOG.md).
 
 ## How I used AI tools
@@ -122,7 +126,7 @@ Every approval also needs the clerk to confirm they compared the vendor, number 
 1. Login and roles, so the history names people, and large invoices can need a second approver.
 2. Warn when a supplier's bank details change.
 3. Match invoices to purchase orders.
-4. Check the GST split: CGST and SGST, or IGST.
+4. Use the two states to check whether IGST, or CGST and SGST, should have been charged.
 5. A page for each supplier, with past invoices and payments.
 
 ## Demo: _add link to a 3-5 minute video_

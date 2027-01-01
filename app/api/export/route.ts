@@ -1,3 +1,4 @@
+import { gstText } from "@/lib/checks";
 import { toCsv } from "@/lib/csv";
 import { exportForPayment, listInvoices, paymentFile, Refusal } from "@/lib/db";
 
@@ -14,10 +15,10 @@ export async function GET(request: Request) {
       ]
     : [
         ["Status", "Vendor", "GSTIN / tax number", "Invoice number", "Invoice date", "Due date", "Currency",
-          "Subtotal", "Tax", "Other charges", "Total", "Issues", "File", "Uploaded", "Sent for payment"],
+          "Subtotal", "Tax", "GST rates", "Other charges", "Total", "Issues", "File", "Uploaded", "Sent for payment"],
         ...(await listInvoices()).map(({ status, fields: f, flags, file_name, created_at, exported_at }) => [
           status === "extracted" ? "new" : status, f.vendor_name, f.vendor_tax_id, f.invoice_number, f.invoice_date, f.due_date, f.currency,
-          f.subtotal, f.tax, f.other_charges, f.total, flags.map((flag) => flag.message).join(" | "), file_name, created_at, exported_at,
+          f.subtotal, f.tax, gstText(f.tax_lines), f.other_charges, f.total, flags.map((flag) => flag.message).join(" | "), file_name, created_at, exported_at,
         ]),
       ];
   const name = batch ? `payments-${batch.slice(0, 10)}.csv` : "invoices.csv";

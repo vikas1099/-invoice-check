@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { approvalProblem, byUrgency, checklist, flagField, isAmbiguousDate, numberKey, runChecks, toPaise, urgency, vendorKey } from "./checks.ts";
+import { approvalProblem, byUrgency, checklist, effectiveRate, flagField, gstText, isAmbiguousDate, numberKey, runChecks, toPaise, urgency, vendorKey } from "./checks.ts";
 import { gstinCheckDigit } from "./india.ts";
 import type { Extraction, Fields, InvoiceRow, PastPayment, Status } from "./schema.ts";
 
@@ -21,6 +21,7 @@ const base: Fields = {
   ],
   subtotal: 100,
   tax: 20,
+  tax_lines: [],
   other_charges: null,
   total: 120,
 };
@@ -73,6 +74,38 @@ test("each broken field is flagged", () => {
     [{ currency: null }, "currency"],
   ];
   for (const [change, code] of cases) assert.ok(codes(row(change)).includes(code), code);
+});
+
+type Gst = Fields["tax_lines"][number];
+const gst = (type: Gst["type"], rate: number | null, amount: number, taxable_value: number | null = null): Gst => ({ type, rate, amount, taxable_value });
+const gstCodes = (tax_lines: Gst[], change: Partial<Fields> = {}) => codes(row({ tax_lines, ...change })).map((code) => code.split(":")[0]);
+
+test("correct GST rows pass, whichever way they are printed", () => {
+  assert.deepEqual(gstCodes([gst("IGST", 20, 20)]), []);
+  assert.deepEqual(gstCodes([gst("CGST", 10, 10), gst("SGST", 10, 10)]), []);
+  assert.deepEqual(gstCodes([gst("CGST", 10, 10, 100), gst("UTGST", 10, 10, 100)]), []);
+  assert.deepEqual(gstCodes([gst("IGST", 18, 14.4, 80), gst("IGST", 28, 5.6, 20)]), []); // two rates
+  assert.deepEqual(gstCodes([gst("IGST", 18, 14.4), gst("IGST", 28, 5.6)]), []); // no taxable values, so the rates cannot be checked
+  assert.deepEqual(gstCodes([gst("GST", null, 20)]), []);
+  assert.deepEqual(gstCodes([gst("IGST", 20, 20.9)]), []); // rounded by the supplier
+  assert.deepEqual(gstCodes([gst("IGST", 10, 20)], { subtotal: 100, other_charges: 100, total: 220 }), []); // delivery taxed too
+});
+
+test("wrong GST rows need confirming, and jump to the GST table", () => {
+  assert.deepEqual(gstCodes([gst("IGST", 18, 20)]), ["gst_rate"]);
+  assert.deepEqual(gstCodes([gst("IGST", 18, 14.4, 80)]), ["gst_sum"]);
+  assert.deepEqual(gstCodes([gst("CGST", 10, 10), gst("IGST", 10, 10)]), ["gst_mixed", "gst_halves"]);
+  assert.deepEqual(gstCodes([gst("CGST", 12, 12), gst("SGST", 8, 8)]), ["gst_halves"]);
+  assert.equal(flagField("gst_sum:1440:20"), "tax_lines");
+  const r = row({ tax_lines: [gst("IGST", 18, 20)] });
+  assert.ok(checklist(runChecks(r, [], [], today), r.fields).some((item) => item.label === "GST" && item.level === "confirm"));
+  assert.equal(checklist([], base).some((item) => item.label.startsWith("GST adds")), false); // nothing to check, so nothing is claimed
+});
+
+test("GST is written out, and worked out when it is not printed", () => {
+  assert.equal(gstText([gst("CGST", 2.5, 100), gst("CESS", null, 5)]), "CGST 2.5%: 100.00; CESS: 5.00");
+  assert.equal(effectiveRate({ ...base, subtotal: 270000, tax: 48600 }), 18);
+  assert.equal(effectiveRate({ ...base, subtotal: null }), null);
 });
 
 test("line maths is checked", () => {

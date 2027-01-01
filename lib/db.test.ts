@@ -29,7 +29,7 @@ const ai = (invoice_number: string, change: Partial<Extraction> = {}): Extractio
   document_type: "invoice", invoice_count: 1, vendor_name: "Northgate Supplies Ltd", vendor_tax_id: null,
   invoice_number, invoice_date: "2026-12-01", due_date: null, currency: "INR",
   line_items: [{ description: "Paper", quantity: 1, unit_price: 100, amount: 100 }],
-  subtotal: 100, tax: 20, other_charges: null, total: 120,
+  subtotal: 100, tax: 20, tax_lines: [{ type: "GST", rate: 20, taxable_value: null, amount: 20 }], other_charges: null, total: 120,
   invoice_date_printed: "1 December 2026", due_date_printed: null, total_in_words: null, has_alterations: false, scan_quality: "good", has_instructions: false,
   confidence: { vendor_name: "high", invoice_number: "high", invoice_date: "high", due_date: "high",
     line_items: "high", subtotal: "high", tax: "high", total: "high" },
@@ -59,7 +59,7 @@ test("edit, review and approve are saved with an audit trail, then locked", asyn
 });
 
 test("only one of two simultaneous approvals succeeds", async () => {
-  const other = { line_items: [{ description: "Ink", quantity: 1, unit_price: 50, amount: 50 }], subtotal: 50, tax: 10, total: 60 };
+  const other = { line_items: [{ description: "Ink", quantity: 1, unit_price: 50, amount: 50 }], subtotal: 50, tax: 10, tax_lines: [], total: 60 };
   const [one, two] = [ai("B-7", other), ai("b 7", { ...other, vendor_name: "Northgate Supplies Limited" })];
   const ids = [await upload("h2", one), await upload("h3", two)];
   const results = await Promise.allSettled([decide(ids[0], body("approve", one)), decide(ids[1], body("approve", two))]);
