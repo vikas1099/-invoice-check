@@ -25,11 +25,11 @@ export const FIELD_LABELS: Record<string, string> = {
   due_date: "Due date",
   currency: "Currency",
   line_items: "Line items",
-  subtotal: "Subtotal",
-  tax: "Tax",
+  subtotal: "Taxable amount",
+  tax: "Tax amount",
   tax_lines: "GST",
   other_charges: "Other charges",
-  total: "Total",
+  total: "Total invoice value",
 };
 
 /** The council's own currency. Anything else must be confirmed by the clerk. */
@@ -141,13 +141,13 @@ function checkFields(f: Fields, today: string): Flag[] {
     if (differs(linesSum, net) && !taxInclusive)
       block(
         "lines_sum",
-        `Lines add up to ${show(linesSum)}, but the ${f.subtotal !== null ? "subtotal says" : "total before tax is"} ${show(net)}.`,
+        `Lines add up to ${show(linesSum)}, but the ${f.subtotal !== null ? "taxable amount says" : "total before tax is"} ${show(net)}.`,
       );
   }
   if (f.subtotal !== null && f.total !== null) {
     const expected = toPaise(f.subtotal) + tax + other;
     if (differs(expected, toPaise(f.total)))
-      block("total_sum", `Subtotal, tax and other charges add up to ${show(expected)}, but the total says ${show(toPaise(f.total))}.`);
+      block("total_sum", `Taxable amount, tax and other charges add up to ${show(expected)}, but the total says ${show(toPaise(f.total))}.`);
   }
   return flags;
 }

@@ -24,6 +24,21 @@ export function tidyGst<T extends Pick<Extraction, "tax" | "tax_lines">>(read: T
   return { ...read, tax_lines, tax: read.tax ?? (tax_lines.length ? add(tax_lines.map((r) => r.amount)) : null) };
 }
 
+/**
+ * The invoice value worked out from its parts: items added up, GST added up, then both together (with any other
+ * charges). It is shown beside the printed figures and never replaces them, so a supplier's wrong total is still seen.
+ */
+export function invoiceValue(f: Pick<Fields, "line_items" | "tax_lines" | "tax" | "other_charges" | "total">) {
+  const items = f.line_items.length ? add(f.line_items.map((line) => line.amount)) : null;
+  const tax = f.tax_lines.length ? add(f.tax_lines.map((row) => row.amount)) : (f.tax ?? 0); // no GST rows: use the printed tax
+  const other = f.other_charges ?? 0;
+  if (items === null || tax === null) return { taxable: items, tax, total: null };
+  // Some invoices print item amounts with GST already inside, so the items alone reach the printed total.
+  const taxInside = f.total !== null && Math.abs(paise(items) + paise(other) - paise(f.total)) <= 1;
+  const taxable = taxInside ? add([items, -tax])! : items;
+  return { taxable, tax, total: add([taxable, tax, other]) };
+}
+
 /** Each overall GST percentage and what it is made of: CGST 9% and SGST 9% are 18% together. */
 export function gstRates(rows: GstRow[]): { rate: string; parts: string }[] {
   const percent = (value: number) => `${Number(value.toFixed(3))}%`;

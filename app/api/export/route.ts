@@ -15,7 +15,7 @@ export async function GET(request: Request) {
       ]
     : [
         ["Status", "Vendor", "GSTIN / tax number", "Invoice number", "Invoice date", "Due date", "Currency",
-          "Subtotal", "Tax", "GST rates", "Other charges", "Total", "Issues", "File", "Uploaded", "Sent for payment"],
+          "Taxable amount", "Tax amount", "GST rates", "Other charges", "Total invoice value", "Issues", "File", "Uploaded", "Sent for payment"],
         ...invoices.map(({ status, fields: f, flags, file_name, created_at, exported_at }) => [
           status === "extracted" ? "new" : status, f.vendor_name, f.vendor_tax_id, f.invoice_number, f.invoice_date, f.due_date, f.currency,
           f.subtotal, f.tax, gstText(f.tax_lines), f.other_charges, f.total, flags.map((flag) => flag.message).join(" | "), file_name, created_at, exported_at,

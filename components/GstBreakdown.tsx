@@ -23,7 +23,7 @@ export default function GstBreakdown({ invoice, rows, disabled, locked, onChange
       {read && rows.length === 0 && (
         <p className="hint">
           No GST percentage was found on this invoice.
-          {!!rate && ` The tax works out at about ${rate}% of the subtotal (calculated, not read from the document).`}
+          {!!rate && ` The tax works out at about ${rate}% of the taxable amount (calculated, not read from the document).`}
         </p>
       )}
       {rows.length > 0 && (

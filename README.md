@@ -66,7 +66,7 @@ To deploy, import the repo into Vercel, add a Neon database, and set `GEMINI_API
 | Approval is blocked | The clerk must confirm |
 |---|---|
 | Missing vendor, number, date, lines or total | The AI was not highly confident about a field |
-| Line, subtotal or total sums do not match | A date such as 07/12/2026 could be read two ways |
+| Line, taxable amount or total sums do not match | A date such as 07/12/2026 could be read two ways |
 | Date is invalid or in the future, or due date is before invoice date | Handwritten or amended values |
 | Credit note, statement, or several invoices in one file | The clerk changed the vendor, number or total |
 | **Duplicate:** same file, or same supplier and number, here or in past payments | Possible duplicate, or a currency other than INR |
@@ -83,6 +83,7 @@ Every approval also needs the clerk to confirm they compared the vendor, number 
 - **The server decides again on every save.** It ignores anything the browser says about whether an invoice is safe.
 - **Duplicates survive reformatting.** `NOS-20418` and `NOS 20418` match, as do "Ltd" and "Limited". Approvals run one at a time, and the database also refuses a second approval.
 - **Code does the adding, not the AI.** Many invoices print the GST percentage beside each item and no total tax. The AI copies each one, and code joins them and works out the total.
+- **The invoice value is worked out, not just copied.** Items added up give the taxable amount, GST added up gives the tax amount, and both together (with any other charges) give the total invoice value. These sit beside the printed figures and never replace them, because a supplier's wrong total is something the clerk needs to see.
 - **Both readings are kept.** The AI's original values stay next to the clerk's, so every change is visible.
 - **A backup model.** When the main Gemini model is busy, slow or out of quota, a lighter one reads the invoice. The history shows which was used.
 - **Deleting really deletes.** The invoice, its file and its history are erased, and the same file can be uploaded again as new. The cost is that the tool forgets a deleted payment, so the question before deleting says so. To keep an invoice out of payment but still on record, reject it instead.

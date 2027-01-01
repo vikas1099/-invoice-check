@@ -1,6 +1,7 @@
 "use client";
-import { FIELD_LABELS, flagField } from "@/lib/checks";
+import { FIELD_LABELS, flagField, formatMoney, toPaise } from "@/lib/checks";
 import type { CheckedInvoice } from "@/lib/db";
+import { invoiceValue } from "@/lib/gst";
 import type { ConfidenceField, Fields } from "@/lib/schema";
 import GstBreakdown from "./GstBreakdown";
 import Icon from "./Icon";
@@ -48,8 +49,8 @@ export const toFields = (f: Form): Fields => ({
     unit_price: numberOrNull(l.unit_price, `Line ${i + 1} unit price`),
     amount: numberOrNull(l.amount, `Line ${i + 1} amount`),
   })),
-  subtotal: numberOrNull(f.subtotal, "Subtotal"),
-  tax: numberOrNull(f.tax, "Tax"),
+  subtotal: numberOrNull(f.subtotal, FIELD_LABELS.subtotal),
+  tax: numberOrNull(f.tax, FIELD_LABELS.tax),
   tax_lines: f.tax_lines.map((t, i) => ({
     type: t.type as Fields["tax_lines"][number]["type"],
     rate: numberOrNull(t.rate, `GST row ${i + 1} rate`),
@@ -57,8 +58,17 @@ export const toFields = (f: Form): Fields => ({
     amount: numberOrNull(t.amount, `GST row ${i + 1} amount`),
   })),
   other_charges: numberOrNull(f.other_charges, "Other charges"),
-  total: numberOrNull(f.total, "Total"),
+  total: numberOrNull(f.total, FIELD_LABELS.total),
 });
+
+/** Worked out again as the clerk types. Empty while something typed is not a number. */
+function calculate(form: Form) {
+  try {
+    return invoiceValue(toFields(form));
+  } catch {
+    return { taxable: null, tax: null, total: null };
+  }
+}
 
 const LINE_LABELS = { description: "Description", quantity: "Quantity", unit_price: "Unit price", amount: "Amount" } as const;
 const LINE_KEYS = Object.keys(LINE_LABELS) as (keyof Line)[];
@@ -78,13 +88,31 @@ export default function InvoiceFields({ invoice, form, disabled, locked, onChang
       <span className={`hint confidence ${level}`}>{level === "low" ? "Low" : "Medium"} confidence</span>
     );
   };
+  const value = calculate(form);
   const input = (field: Exclude<keyof Form, Lists | "document_type">, props: React.ComponentProps<"input"> = {}) => {
     const edited = JSON.stringify(invoice.fields[field]) !== JSON.stringify(ai[field]);
     return (
       <div className="field">
-        <label htmlFor={field}>{FIELD_LABELS[field]}</label>
+        <label htmlFor={field} className={props.className === "num" ? "visually-hidden" : undefined}>{FIELD_LABELS[field]}{props.className === "num" && " printed on the invoice"}</label>
         <input id={field} value={form[field]} disabled={disabled} onChange={(e) => onChange({ [field]: e.target.value })} {...props} />
         {edited ? <span className="hint">Edited. AI read: {str(ai[field]) || "nothing"}</span> : confidence(field as ConfidenceField)}
+      </div>
+    );
+  };
+
+  /** One amount: how it is worked out, the result, and the printed figure to compare it with. */
+  const amount = (field: "subtotal" | "tax" | "other_charges" | "total", how: string, worked?: number | null) => {
+    const printed = invoice.fields[field];
+    const shown = form[field] === moneyStr(printed) ? printed : null; // not while it is being typed
+    const different = typeof worked === "number" && shown !== null && Math.abs(toPaise(worked) - toPaise(shown)) > 100;
+    return (
+      <div className={`value ${field === "total" ? "grand" : ""}`}>
+        <div><strong>{FIELD_LABELS[field]}</strong><span className="hint">{how}</span></div>
+        <output data-label="Calculated">{worked === undefined ? "" : formatMoney(worked, form.currency || null)}</output>
+        <div data-label="On the invoice">
+          {input(field, { inputMode: "decimal", className: "num" })}
+          {different && <span className="hint confidence low">Different from calculated</span>}
+        </div>
       </div>
     );
   };
@@ -146,11 +174,12 @@ export default function InvoiceFields({ invoice, form, disabled, locked, onChang
 
       <GstBreakdown invoice={invoice} rows={form.tax_lines} disabled={disabled} locked={locked} onChange={(tax_lines) => onChange({ tax_lines })} error={gstError} onRead={onReadGst} />
 
-      <div className="fields totals">
-        {input("subtotal", { inputMode: "decimal", className: "num" })}
-        {input("tax", { inputMode: "decimal", className: "num" })}
-        {input("other_charges", { inputMode: "decimal", className: "num" })}
-        {input("total", { inputMode: "decimal", className: "num" })}
+      <div className="values" role="group" aria-labelledby="value-title">
+        <div className="value head"><h3 id="value-title">Invoice value</h3><span>Calculated</span><span>On the invoice</span></div>
+        {amount("subtotal", "All items added up", value.taxable)}
+        {amount("tax", "All GST added up", value.tax)}
+        {amount("other_charges", "Delivery, discount or rounding")}
+        {amount("total", form.other_charges ? "Taxable amount + tax + other charges" : "Taxable amount + tax", value.total)}
       </div>
 
       <details open={invoice.flags.some((flag) => RARE_FIELDS.includes(flagField(flag.code) ?? ""))}>
