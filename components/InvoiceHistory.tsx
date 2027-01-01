@@ -3,7 +3,7 @@ import type { Fields, InvoiceEvent } from "@/lib/schema";
 
 const EVENT_LABELS: Record<InvoiceEvent["action"], string> = {
   uploaded: "Uploaded and read by AI", edited: "Edited", review: "Sent for review", approved: "Approved", rejected: "Rejected",
-  reopened: "Reopened for review", exported: "Sent for payment", deleted: "Deleted", restored: "Restored",
+  reopened: "Reopened for review", exported: "Sent for payment", deleted: "Deleted", restored: "Restored", gst_read: "GST read by AI",
 };
 
 export const formatTime = (iso: string) =>

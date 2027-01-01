@@ -99,7 +99,7 @@ export type InvoiceRow = {
 };
 export type InvoiceEvent = {
   id: string;
-  action: "uploaded" | "edited" | "review" | "approved" | "rejected" | "reopened" | "exported" | "deleted" | "restored";
+  action: "uploaded" | "edited" | "review" | "approved" | "rejected" | "reopened" | "exported" | "deleted" | "restored" | "gst_read";
   details: { model?: string; note?: string; changes?: Change[]; confirmed?: string[]; reasons?: string[] };
   created_at: string;
 };

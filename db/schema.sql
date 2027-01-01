@@ -32,7 +32,7 @@ alter table invoices drop constraint if exists invoices_status_check;
 alter table invoices add constraint invoices_status_check check (status in ('extracted', 'review', 'approved', 'rejected'));
 alter table invoice_events drop constraint if exists invoice_events_action_check;
 alter table invoice_events add constraint invoice_events_action_check check (action in
-  ('uploaded', 'edited', 'review', 'approved', 'rejected', 'reopened', 'exported', 'deleted', 'restored'));
+  ('uploaded', 'edited', 'review', 'approved', 'rejected', 'reopened', 'exported', 'deleted', 'restored', 'gst_read'));
 
 -- Payments made before this tool was used, imported from a CSV file.
 create table if not exists past_payments (

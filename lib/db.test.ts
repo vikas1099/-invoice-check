@@ -4,7 +4,7 @@ import { after, before, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import {
-  createInvoice, decide, deleteInvoice, exportForPayment, findByHash, getFile, getInvoice, importPastPayments, listInvoices, paymentFile, reopen, restoreInvoice,
+  addGst, createInvoice, decide, deleteInvoice, exportForPayment, findByHash, getFile, getInvoice, importPastPayments, listInvoices, paymentFile, reopen, restoreInvoice,
 } from "./db.ts";
 import type { Extraction, Fields } from "./schema.ts";
 import { fieldsSchema } from "./schema.ts";
@@ -164,6 +164,30 @@ test("approved invoices are exported once, and never one that was paid before", 
   await assert.rejects(decide(await upload("hash-G-2", again), body("approve", again)), /and then deleted/); // the very same file
   await restoreInvoice(id);
   assert.equal((await getInvoice(id))!.exported_at, batch); // still sent, so it cannot be sent twice
+});
+
+test("GST is filled in for invoices saved before it was read, keeping what a clerk typed", async () => {
+  const igst = [{ type: "IGST" as const, rate: 20, taxable_value: 100, amount: 20 }];
+  const old = async (number: string, status: string, fields: object) => {
+    const id = await upload(`old-${number}`, ai(number, { vendor_name: `Vendor ${number}`, tax: null }));
+    await db.query("update invoices set ai_data = ai_data - 'tax_lines', fields = (fields - 'tax_lines') || $2::jsonb, status = $3 where id = $1", [id, JSON.stringify(fields), status]);
+    return id;
+  };
+  const open = await old("J-1", "extracted", { tax_lines: [{ type: "GST", rate: 18, taxable_value: null, amount: null }] });
+  await addGst(open, { tax: 20, tax_lines: igst }, "test-model");
+  await addGst(open, { tax: 99, tax_lines: [] }, "test-model"); // already read, so ignored
+  const filled = (await getInvoice(open))!;
+  assert.deepEqual([filled.fields.tax, filled.fields.tax_lines, filled.ai_data.tax_lines, filled.flags], [20, igst, igst, []]);
+  assert.deepEqual(await actions(open), ["uploaded", "gst_read"]);
+
+  const typed = [{ type: "GST", rate: 20, taxable_value: null, amount: 20 }];
+  const locked = await old("J-2", "approved", { tax_lines: typed });
+  await addGst(locked, { tax: 20, tax_lines: igst }, "test-model");
+  const kept = (await getInvoice(locked))!;
+  assert.deepEqual([kept.fields.tax, kept.fields.tax_lines, kept.status], [null, typed, "approved"]);
+  await reopen(locked, "Test only");
+  await deleteInvoice(locked);
+  await deleteInvoice(open);
 });
 
 test("the next invoice is the most urgent other new one", async () => {

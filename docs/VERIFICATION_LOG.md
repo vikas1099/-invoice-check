@@ -63,6 +63,8 @@ Those invoices were loaded from the answer key. All nine samples were then read 
 - **Taxable value:** when it was not printed beside the rate, the AI often filled in the subtotal. That was correct here, but it is not what the prompt asks for.
 - **Two more made-up invoices** print IGST beside each line, below the lines and in a summary table. One has a single rate and one has 18% and 5%. Both were read correctly, with nothing counted twice. They are not in the sample folder.
 
+**What went wrong when I used it:** invoices saved before this change showed an empty GST table and expected the clerk to type it in. One that prints CGST and SGST beside each item, with no total tax, was also blocked because its sums did not match. Now the stored file is read automatically, items with the same rate are joined, and a missing total tax is worked out by code. This was tested in Chrome with real Gemini readings, using made-up invoices with the same layout and a wrong GST row already typed in. `npm test`: 40 tests, all passed. The AI instructions changed too, so all nine samples were read again by the backup model: all nine passed, with every GST rate right. On sample 4 the invoice number (`HP-00823`) and the GSTIN were still misread, and the poor scan and GSTIN warnings appeared.
+
 ## Version 1: final run, 1 January 2027, on a local computer
 
 These results are for the version 1 samples, before the GSTINs and amounts in words changed.

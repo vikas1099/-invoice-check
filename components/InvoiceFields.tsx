@@ -64,9 +64,9 @@ const LINE_LABELS = { description: "Description", quantity: "Quantity", unit_pri
 const LINE_KEYS = Object.keys(LINE_LABELS) as (keyof Line)[];
 const RARE_FIELDS = ["vendor_tax_id", "currency", "document_type", "invoice_count"];
 
-type Props = { invoice: CheckedInvoice; form: Form; disabled: boolean; locked: boolean; onChange: (update: Partial<Form>) => void };
+type Props = { invoice: CheckedInvoice; form: Form; disabled: boolean; locked: boolean; onChange: (update: Partial<Form>) => void; gstError: string; onReadGst: () => void };
 
-export default function InvoiceFields({ invoice, form, disabled, locked, onChange }: Props) {
+export default function InvoiceFields({ invoice, form, disabled, locked, onChange, gstError, onReadGst }: Props) {
   const ai = invoice.ai_data;
   const changeLine = (index: number, update: Partial<Line>) =>
     onChange({ line_items: form.line_items.map((l, i) => (i === index ? { ...l, ...update } : l)) });
@@ -144,7 +144,7 @@ export default function InvoiceFields({ invoice, form, disabled, locked, onChang
         )}
       </div>
 
-      <GstBreakdown invoice={invoice} rows={form.tax_lines} disabled={disabled} locked={locked} onChange={(tax_lines) => onChange({ tax_lines })} />
+      <GstBreakdown invoice={invoice} rows={form.tax_lines} disabled={disabled} locked={locked} onChange={(tax_lines) => onChange({ tax_lines })} error={gstError} onRead={onReadGst} />
 
       <div className="fields totals">
         {input("subtotal", { inputMode: "decimal", className: "num" })}

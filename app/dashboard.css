@@ -71,6 +71,8 @@
 .invoices strong.warn { color: var(--warn); }
 .invoices td.num { font-weight: 600; white-space: nowrap; }
 .invoices td:last-child { width: 1px; padding-left: 0; color: var(--muted); }
+.invoices .gst { font-size: 0.9rem; font-weight: 400; }
+.invoices .gst b { color: var(--ink); font-weight: 600; }
 .row-end { display: flex; align-items: center; gap: 12px; }
 .row-end > .icon { transition: transform 0.2s var(--ease); }
 .invoices tr:hover .row-end > .icon { transform: translateX(4px); color: var(--accent); }
@@ -136,6 +138,8 @@
   .invoices td { padding: 0; border: 0; overflow-wrap: anywhere; }
   .invoices td:nth-child(3) { order: 1; } .invoices td:nth-child(5) { order: 2; text-align: right; }
   .invoices td:last-child { grid-area: 1 / 3 / span 2; align-self: center; width: auto; margin-right: -8px; }
+  .invoices .gst { white-space: normal; }
+  .invoices .gst b { display: block; }
   .start { padding: 20px; }
   .start ol, .extras { grid-template-columns: 1fr; gap: 20px; }
   .extras { padding: 0 4px; }

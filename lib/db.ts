@@ -120,6 +120,25 @@ export async function createInvoice(file: { name: string; type: string; hash: st
   });
 }
 
+/**
+ * Fills in GST for an invoice read before the tool looked for it. Only what was never read is filled in: amounts a
+ * clerk typed are kept, and the tax total of a locked invoice is not touched.
+ */
+export const addGst = (id: string, read: Pick<Extraction, "tax" | "tax_lines">, model: string) =>
+  transaction(async (client) => {
+    const { row } = await lockInvoice(client, id);
+    if (row.ai_data.tax_lines) return; // another tab was quicker
+    const before = fieldsSchema.parse(row.fields);
+    const fields = { ...before };
+    if (before.tax_lines.every((line) => line.amount === null)) fields.tax_lines = read.tax_lines;
+    const open = row.status === "extracted" || row.status === "review";
+    const fillTax = open && before.tax === null && row.ai_data.tax === null;
+    if (fillTax) fields.tax = read.tax;
+    const ai = { ...row.ai_data, tax_lines: read.tax_lines, tax: fillTax ? read.tax : row.ai_data.tax };
+    await client.query("update invoices set ai_data = $2, fields = $3 where id = $1", [id, ai, fields]);
+    await log(client, id, "gst_read", { model, changes: diffFields(before, fields) });
+  });
+
 export function diffFields(before: Fields, after: Fields): Change[] {
   return (Object.keys(FIELD_LABELS) as (keyof Fields)[])
     .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))

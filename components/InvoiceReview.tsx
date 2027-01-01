@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { checklist, flagField, formatMoney, isDuplicate, type Flag } from "@/lib/checks";
 import type { InvoiceDetail } from "@/lib/db";
+import { gstRates } from "@/lib/gst";
 import AskDialog, { type Question } from "./AskDialog";
 import Comparison from "./Comparison";
 import { deleteQuestion, notifyDeleted } from "./deleting";
@@ -11,6 +12,7 @@ import Icon, { type IconName } from "./Icon";
 import InvoiceFields, { toFields, toForm, type Form } from "./InvoiceFields";
 import InvoiceHistory, { formatTime } from "./InvoiceHistory";
 import Menu, { type MenuItem } from "./Menu";
+import { readGst } from "./readGst";
 import { notify } from "./Toaster";
 
 type Action = "save" | "approve" | "review" | "reject" | "reopen" | "delete";
@@ -64,6 +66,19 @@ export default function InvoiceReview({ initial, children }: { initial: InvoiceD
   const [busy, setBusy] = useState<Action | "">("");
   const [asking, setAsking] = useState<keyof typeof questions | "">("");
   const [error, setError] = useState("");
+  const [gstError, setGstError] = useState("");
+
+  // Anything the clerk is typing is kept: only GST and a missing tax total are filled in.
+  const fillGst = useCallback(() => {
+    setGstError("");
+    readGst(initial.id).then((latest) => {
+      setInvoice(latest);
+      const read = toForm(latest.fields);
+      setForm((now) => ({ ...now, tax_lines: now.tax_lines.some((row) => row.amount) ? now.tax_lines : read.tax_lines, tax: now.tax || read.tax }));
+    }, (e: Error) => setGstError(e.message));
+  }, [initial.id]);
+  const neverRead = !initial.ai_data.tax_lines;
+  useEffect(() => { if (neverRead) fillGst(); }, [neverRead, fillGst]);
 
   const { flags, status, fields } = invoice;
   const locked = status === "approved" || status === "rejected";
@@ -202,6 +217,7 @@ export default function InvoiceReview({ initial, children }: { initial: InvoiceD
             <p className="total">{fields.total === null ? "No total" : formatMoney(fields.total, fields.currency)}</p>
             <p><strong>{fields.vendor_name ?? "No vendor"}</strong></p>
             <p>{fields.invoice_number ? `Invoice ${fields.invoice_number}` : "No invoice number"}</p>
+            {gstRates(fields.tax_lines).map(({ rate, parts }, i) => <p key={i}><strong>GST {rate}</strong> ({parts})</p>)}
           </div>
         </div>
         {!locked && (
@@ -246,7 +262,7 @@ export default function InvoiceReview({ initial, children }: { initial: InvoiceD
           )}
 
           <form className="details" aria-label="Invoice details" onSubmit={(e) => { e.preventDefault(); if (dirty) submit("save"); }}>
-            <InvoiceFields invoice={invoice} form={form} disabled={locked || !!busy} locked={locked} onChange={change} />
+            <InvoiceFields invoice={invoice} form={form} disabled={locked || !!busy} locked={locked} onChange={change} gstError={gstError} onReadGst={fillGst} />
             {dirty && (
               <div className="save-bar">
                 <button type="submit" className="button primary" disabled={!!busy}>{busy === "save" ? "Checking..." : "Save and check again"}</button>

@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
+import { tidyGst } from "./gst.ts";
 import { extractionSchema, type Extraction } from "./schema.ts";
 
 const PROMPT = `You read supplier invoices for an Indian city council's accounts team. Return the data printed in the attached document.
@@ -13,7 +14,8 @@ Rules:
 - Include every line item from every page, in order. Do not include subtotal, tax or total rows as line items.
 - Amounts may use Indian digit grouping: 2,70,000.00 is 270000.
 - The GSTIN is the 15-character code only, without its label.
-- For tax_lines, give one row for each tax type and percentage, such as CGST 9%, SGST 9% and CGST 2.5%. If the same tax appears both beside the line items and in a summary, use the summary only, so nothing is counted twice. If a type and rate appear only beside line items, use one row per line item. Leave out total rows, and leave a percentage null if none is printed.
+- For tax_lines, give one row for each tax type and percentage, such as CGST 9%, SGST 9% and CGST 2.5%. Look everywhere for the percentages: beside each line item, below the items and in a tax summary. Use one place only, so nothing is counted twice: a summary that prints percentages if there is one, otherwise the percentages beside the line items, with one row per line item and type. A heading such as SGST/UTGST means SGST. Leave out total rows, and leave a percentage null only if none is printed anywhere.
+- If no single total tax is printed, tax is null. Do not use the CGST or SGST amount alone as the tax.
 - Use negative numbers for discounts and credits.
 - If a value is crossed out and replaced, return the replacement and set has_alterations to true.
 - Confidence describes how clearly you could read each field: high only when it is fully legible and unambiguous, medium when slightly unclear, low when you are unsure.
@@ -86,7 +88,7 @@ async function readWith(model: string, data: Buffer, type: string): Promise<Extr
   }
 
   try {
-    return extractionSchema.parse(JSON.parse(output ?? ""));
+    return tidyGst(extractionSchema.parse(JSON.parse(output ?? "")));
   } catch (error) {
     console.error("Gemini returned unusable data", (error as Error).message);
     throw new ReadError(502, "The AI reader returned incomplete data. Nothing was saved. Please try again.");

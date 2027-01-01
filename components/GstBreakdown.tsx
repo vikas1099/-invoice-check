@@ -7,20 +7,23 @@ import type { Form } from "./InvoiceFields";
 const NAMES: Partial<Record<(typeof TAX_TYPES)[number], string>> = { GST: "GST (not split)", CESS: "Cess", OTHER: "Other tax" };
 const COLUMNS = { rate: "Rate %", taxable_value: "Taxable value", amount: "Tax amount" } as const;
 type Row = Form["tax_lines"][number];
-type Props = { invoice: CheckedInvoice; rows: Row[]; disabled: boolean; locked: boolean; onChange: (rows: Row[]) => void };
+type Props = { invoice: CheckedInvoice; rows: Row[]; disabled: boolean; locked: boolean; onChange: (rows: Row[]) => void; error: string; onRead: () => void };
 
-/** Each GST type and percentage printed on the invoice. */
-export default function GstBreakdown({ invoice, rows, disabled, locked, onChange }: Props) {
+/** Each GST type and percentage, filled in from the document. The clerk only corrects what was misread. */
+export default function GstBreakdown({ invoice, rows, disabled, locked, onChange, error, onRead }: Props) {
   const change = (index: number, update: Partial<Row>) => onChange(rows.map((row, i) => (i === index ? { ...row, ...update } : row)));
   const rate = effectiveRate(invoice.fields);
+  const read = !!invoice.ai_data.tax_lines;
 
   return (
     <div id="tax_lines" tabIndex={-1} role="group" aria-labelledby="gst-title">
       <div className="lines-head"><h3 id="gst-title">GST</h3></div>
-      {rows.length === 0 && (
+      {!read && !error && <p className="hint" role="status">Reading the GST percentages from the document...</p>}
+      {!read && error && <p className="error" role="alert">{error} <button type="button" className="link" onClick={onRead}>Read GST again</button></p>}
+      {read && rows.length === 0 && (
         <p className="hint">
-          {invoice.ai_data.tax_lines ? "No GST percentage was found on this invoice." : "This invoice was read before the tool looked for GST percentages."}
-          {rate !== null && ` The tax works out at about ${rate}% of the subtotal (calculated, not read from the document).`}
+          No GST percentage was found on this invoice.
+          {!!rate && ` The tax works out at about ${rate}% of the subtotal (calculated, not read from the document).`}
         </p>
       )}
       {rows.length > 0 && (
@@ -51,7 +54,7 @@ export default function GstBreakdown({ invoice, rows, disabled, locked, onChange
           </tbody>
         </table>
       )}
-      {!locked && <button type="button" className="link" disabled={disabled} onClick={() => onChange([...rows, { type: "GST", rate: "", taxable_value: "", amount: "" }])}>Add a GST row</button>}
+      {!locked && read && <button type="button" className="link" disabled={disabled} onClick={() => onChange([...rows, { type: "GST", rate: "", taxable_value: "", amount: "" }])}>Add a missed GST row</button>}
     </div>
   );
 }

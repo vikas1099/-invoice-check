@@ -10,7 +10,7 @@ export default async function Dashboard() {
   const invoices = await listInvoices(); // newest first
   const open = (status: string) => status === "extracted" || status === "review";
   const sorted = [...invoices.filter((i) => open(i.status)).sort(byUrgency), ...invoices.filter((i) => !open(i.status))];
-  const rows = sorted.map(({ id, file_name, status, fields, flags, exported_at }) => ({ id, file_name, status, fields, flags, exported_at }));
+  const rows = sorted.map(({ id, file_name, status, fields, flags, exported_at, ai_data }) => ({ id, file_name, status, fields, flags, exported_at, gstRead: !!ai_data.tax_lines }));
 
   return (
     <>

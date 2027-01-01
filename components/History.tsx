@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
-import { formatDate, formatMoney, HOME_CURRENCY, isDuplicate, toPaise, urgency } from "@/lib/checks";
+import { useEffect, useRef, useState } from "react";
+import { gstRates } from "@/lib/gst";
+import { effectiveRate, formatDate, formatMoney, HOME_CURRENCY, isDuplicate, toPaise, urgency } from "@/lib/checks";
 import AskDialog from "./AskDialog";
 import Badge, { type Row } from "./Badge";
 import { deleteQuestion, notifyDeleted } from "./deleting";
 import ExportBar from "./ExportBar";
 import Icon, { type IconName } from "./Icon";
+import { readGst } from "./readGst";
 
 const TABS = { todo: "To do", approved: "Approved", rejected: "Rejected" };
 type Tab = keyof typeof TABS;
@@ -25,6 +27,16 @@ const STEPS: { icon: IconName; title: string; text: string }[] = [
   { icon: "check", title: "Decide", text: "You approve, reject or send for review. Then export the approved ones for payment." },
 ];
 
+const tried = new Set<string>(); // once per visit, so a busy AI service is not asked over and over
+
+/** GST percentages and types under the total. */
+function Gst({ row: { fields, gstRead } }: { row: Row }) {
+  const rate = effectiveRate(fields);
+  if (fields.tax_lines.length) return gstRates(fields.tax_lines).map(({ rate, parts }, i) => <span className="gst" key={i}><b>GST {rate}</b> {parts}</span>);
+  if (gstRead) return <span className="gst">{rate ? `Tax about ${rate}%` : "No GST found"}</span>;
+  return <span className="gst">{tried.has("stopped") ? "GST not read yet" : "Reading GST..."}</span>;
+}
+
 const tabOf = (row: Row): Tab => (row.status === "approved" || row.status === "rejected" ? row.status : "todo");
 
 export default function History({ rows, today }: { rows: Row[]; today: string }) {
@@ -36,6 +48,15 @@ export default function History({ rows, today }: { rows: Row[]; today: string })
   const [deleting, setDeleting] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  // Invoices saved before GST was read are read now, one at a time. It stops at the first failure, which is usually the AI limit.
+  const unread = rows.filter((row) => !row.gstRead).map((row) => row.id).join();
+  useEffect(() => {
+    const id = unread.split(",").find((value) => value && !tried.has(value));
+    if (!id || tried.has("stopped")) return;
+    tried.add(id);
+    readGst(id).catch(() => tried.add("stopped")).finally(() => router.refresh());
+  }, [unread, router]);
 
   async function remove({ id }: Row) {
     setBusy(true);
@@ -129,7 +150,7 @@ export default function History({ rows, today }: { rows: Row[]; today: string })
         ) : (
           <table className="invoices">
             <thead>
-              <tr><th>Vendor and invoice number</th><th>Invoice date</th><th>Due</th><th className="num">Total</th><th>Status</th><th><span className="visually-hidden">Delete</span></th></tr>
+              <tr><th>Vendor and invoice number</th><th>Invoice date</th><th>Due</th><th className="num">Total and GST</th><th>Status</th><th><span className="visually-hidden">Delete</span></th></tr>
             </thead>
             <tbody>
               {shown.map((row) => {
@@ -140,7 +161,7 @@ export default function History({ rows, today }: { rows: Row[]; today: string })
                     <td><Link href={`/invoices/${row.id}`}>{row.fields.vendor_name || row.file_name}</Link><span>{row.fields.invoice_number || "No invoice number"}</span></td>
                     <td>{formatDate(row.fields.invoice_date)}</td>
                     <td>{soon && <strong className={soon.tone}>{soon.label}</strong>}<span>{row.fields.due_date ? formatDate(row.fields.due_date) : "No due date"}</span></td>
-                    <td className="num">{formatMoney(row.fields.total, row.fields.currency)}</td>
+                    <td className="num">{formatMoney(row.fields.total, row.fields.currency)}<Gst row={row} /></td>
                     <td><Badge {...row} /></td>
                     <td>
                       <div className="row-end">

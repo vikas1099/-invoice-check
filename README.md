@@ -39,7 +39,7 @@ Some checks run quietly and only speak up when something is wrong:
 
 - **Same file again:** refused before the AI reads it, with a link to the first copy.
 - **GSTIN check digit:** the last character is worked out from the other 14, which catches most misreadings.
-- **GST rates:** each type and percentage (CGST, SGST, UTGST, IGST, cess) is listed. Rate x taxable value must give the tax, the rows must add up to the tax total, and CGST must equal SGST. A difference of up to a rupee is allowed, because suppliers round differently.
+- **GST rates:** each type and percentage (CGST, SGST, UTGST, IGST, cess) is read from the document and shown in the list and on the invoice, so CGST 9% and SGST 9% appear as GST 18%. Rate x taxable value must give the tax, the rows must add up to the tax total, and CGST must equal SGST. A difference of up to a rupee is allowed, because suppliers round differently.
 - **Amount in words:** compared with the total when the invoice prints one.
 - **Past payments:** imported payments are searched for duplicates, and searched again before an export.
 
@@ -82,6 +82,7 @@ Every approval also needs the clerk to confirm they compared the vendor, number 
 - **AI confidence can raise a flag but never clear one.** A model can be confidently wrong.
 - **The server decides again on every save.** It ignores anything the browser says about whether an invoice is safe.
 - **Duplicates survive reformatting.** `NOS-20418` and `NOS 20418` match, as do "Ltd" and "Limited". Approvals run one at a time, and the database also refuses a second approval.
+- **Code does the adding, not the AI.** Many invoices print the GST percentage beside each item and no total tax. The AI copies each one, and code joins them and works out the total.
 - **Both readings are kept.** The AI's original values stay next to the clerk's, so every change is visible.
 - **A backup model.** When the main Gemini model is busy, slow or out of quota, a lighter one reads the invoice. The history shows which was used.
 - **Deleting never forgets a payment.** Any invoice can be deleted from the list. If it was already sent for payment, it still counts in the duplicate check, so a second copy stays blocked. If it was only approved, it loses the approval, and undoing the delete brings it back for review.
@@ -106,7 +107,7 @@ Every approval also needs the clerk to confirm they compared the vendor, number 
 - The checks load all invoices each time, and files sit in the database. Both are fine for a demo, not for years of records.
 - Google may use free-tier content to improve its products. Real invoices would need a paid tier and a data protection review.
 - GST rates are checked for arithmetic only. The tool does not know which rate a product should have, or whether the two states call for IGST or for CGST and SGST.
-- Invoices read before GST rates were added show a rate worked out from the tax and subtotal, marked as calculated.
+- Invoices saved before GST rates were added are read again, from their stored file, the next time someone opens the list or the invoice. That uses the AI limit once for each.
 - No TIFF files, purchase order matching or bank detail checks.
 
 ## How I checked it works
