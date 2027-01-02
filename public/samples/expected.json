@@ -425,5 +425,91 @@
         }
       ]
     }
+  },
+  {
+    "file": "965357.pdf",
+    "flags": [],
+    "fields": {
+      "document_type": "invoice",
+      "invoice_count": 1,
+      "vendor_name": "Make Your Own Perfume (MYOP) LLP",
+      "vendor_tax_id": "36ABHFM6457H1ZX",
+      "invoice_number": "965357",
+      "invoice_date": "2026-12-29",
+      "due_date": null,
+      "currency": "INR",
+      "line_items": [
+        {
+          "description": "Paper Carry Bag MYOP [NA]",
+          "quantity": 1,
+          "unit_price": 0,
+          "amount": 0
+        },
+        {
+          "description": "Guilt for Men - 60% | Venom - 40% - 50ML",
+          "quantity": 1,
+          "unit_price": 1058.47,
+          "amount": 1058.47
+        }
+      ],
+      "subtotal": 1058.47,
+      "tax": 190.52,
+      "other_charges": null,
+      "total": 1249,
+      "tax_lines": [
+        {
+          "type": "CGST",
+          "rate": 9,
+          "taxable_value": null,
+          "amount": 95.26
+        },
+        {
+          "type": "SGST",
+          "rate": 9,
+          "taxable_value": null,
+          "amount": 95.26
+        }
+      ]
+    }
+  },
+  {
+    "file": "aman-enterprise-igst.pdf",
+    "flags": [],
+    "fields": {
+      "document_type": "invoice",
+      "invoice_count": 1,
+      "vendor_name": "ANAM ENTERPRISE",
+      "vendor_tax_id": "24AQAPA4821F1ZL",
+      "invoice_number": "1",
+      "invoice_date": "2026-04-01",
+      "due_date": null,
+      "currency": "INR",
+      "line_items": [
+        {
+          "description": "TV",
+          "quantity": 1,
+          "unit_price": 200000,
+          "amount": 200000
+        },
+        {
+          "description": "Charger",
+          "quantity": 1,
+          "unit_price": 70000,
+          "amount": 70000
+        }
+      ],
+      "subtotal": 270000,
+      "tax": 48600,
+      "other_charges": null,
+      "total": 318600,
+      "tax_lines": [
+        {
+          "type": "IGST",
+          "rate": 18,
+          "taxable_value": 270000,
+          "amount": 48600
+        }
+      ]
+    }
   }
 ]
