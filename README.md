@@ -170,10 +170,6 @@ The testing scenarios include:
 
 I compared extracted information against the original invoice and checked whether the application identified missing or inconsistent details.
 
-I maintained a separate verification log containing the test scenarios, expected results, actual results, observed errors and manual verification details.
-
-**Detailed testing evidence:** [VERIFICATION_LOG.md](./VERIFICATION_LOG.md)
-
 ## How I used AI tools
 
 I used AI tools as development assistance during the project, particularly for understanding the requirements, exploring implementation approaches, debugging, and improving the application.
