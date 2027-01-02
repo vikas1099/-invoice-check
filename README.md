@@ -10,17 +10,19 @@ My main design principle is that **AI extracts the information, application logi
 
 ## Questions I asked (and the answers), and questions I'd still ask
 
-Since the challenge did not provide answers from the council, these are the questions I would ask to better understand its requirements:
+I raised the following questions to clarify the council's existing workflow and requirements. As no responses were provided, I proceeded with reasonable assumptions while developing the application.
 
-1. How does the council identify invoices that have already been submitted or paid, especially when the same invoice is resubmitted in a different format?
+1. Which invoice formats do you receive PDF, JPG, PNG or scanned documents?
 
-2. What financial validation rules should an invoice pass before it can move forward for approval?
+2. How many invoices does the team process every day?
+   
+3. What financial validation rules should an invoice pass before it can move forward for approval?
 
-3. When AI extracts unclear or conflicting information from an invoice, who should be responsible for verifying and correcting it?
+4. When AI extracts unclear or conflicting information from an invoice, who should be responsible for verifying and correcting it?
 
-4. Does the council have different approval levels or financial limits depending on the invoice amount, supplier or department?
+5. Does the council have different approval levels or financial limits depending on the invoice amount, supplier or department?
 
-5. How are credit notes and debit notes currently linked to their original invoices, and how should these adjustments affect the payable amount?
+6. How are credit notes and debit notes currently linked to their original invoices, and how should these adjustments affect the payable amount?
 
 ## Assumptions I made
 
