@@ -95,7 +95,7 @@ function FileRow({ item, row }: { item: Item; row?: Row }) {
 
   const text = {
     waiting: "Waiting",
-    reading: slow ? "Still reading. The AI service is slow right now, and this can take up to 90 seconds." : "Reading the invoice",
+    reading: slow ? "Still reading" : "Reading the invoice",
     opening: "Opening the invoice",
     done: "Read and checked",
     known: "Already uploaded",
