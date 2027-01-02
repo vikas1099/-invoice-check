@@ -31,7 +31,7 @@ Since detailed business rules and answers were not provided, I made the followin
 - The application should support PDF and common image formats for invoice uploads.
 - Each uploaded file represents one invoice.
 - The system should extract supplier details, GSTIN, invoice number, invoice dates, line items, taxes and totals.
-- Indian GST invoice formats should be considered.
+- Indian GST invoice formats such as the GST types and there percentages for each invoices should be considered.
 - Mandatory fields and financial calculations should be checked using application-side validation.
 - Previously available invoice and payment records should be considered when identifying potential duplicates.
 - Duplicate detection should generate a warning rather than automatically treating an invoice as fraudulent.
