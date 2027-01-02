@@ -13,7 +13,7 @@ The AI only reads. Ordinary, tested code checks the sums, dates, missing fields,
 Version 2 adds the steps around that decision. New invoices wait in a list, most urgent first. Past payments can be imported, so older duplicates are found too. Approved invoices are exported for payment once only. Approvals can be undone until then. Any invoice, or the whole history, can be erased for good.
 
 Please look at:
-1. Duplicates: approve `public/samples/1-clean.pdf`, then upload `public/samples/2-duplicate-rescan.jpg`. It is a different file with the number written differently, and approval is refused. The exact same file is refused, so if someone has already uploaded these samples, open their copies from the list.
+1. Duplicates: approve `public/samples/1-clean.pdf`, then upload `public/samples/2-duplicate-rescan.jpg`. It is a different file with the number written differently, and approval is refused. The other samples have details missing or a wrong total, and are refused too. The exact same file is refused a second time, so if someone has already uploaded these samples, open their copies from the list.
 2. `lib/checks.ts`, which holds every rule in one file.
 3. The verification log, including what went wrong.
 

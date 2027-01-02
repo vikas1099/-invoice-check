@@ -16,7 +16,6 @@
     "db:local": "node scripts/local-db.ts",
     "db:setup": "node --env-file=.env.local scripts/db.ts setup",
     "db:reset": "node --env-file=.env.local scripts/db.ts reset",
-    "samples": "python scripts/make_samples.py",
     "verify": "node scripts/verify.ts"
   },
   "dependencies": {

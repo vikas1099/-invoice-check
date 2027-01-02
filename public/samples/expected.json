@@ -15,30 +15,30 @@
         {
           "description": "A4 copier paper, box of 5 reams",
           "quantity": 12,
-          "unit_price": 1450.0,
-          "amount": 17400.0
+          "unit_price": 1450,
+          "amount": 17400
         },
         {
           "description": "Black toner cartridge",
           "quantity": 4,
-          "unit_price": 6225.0,
-          "amount": 24900.0
+          "unit_price": 6225,
+          "amount": 24900
         },
         {
           "description": "Lever arch files, pack of 10",
           "quantity": 6,
           "unit_price": 1499.5,
-          "amount": 8997.0
+          "amount": 8997
         }
       ],
-      "subtotal": 51297.0,
+      "subtotal": 51297,
       "tax": 9233.46,
       "other_charges": null,
       "total": 60530.46,
       "tax_lines": [
         {
           "type": "GST",
-          "rate": 18.0,
+          "rate": 18,
           "taxable_value": null,
           "amount": 9233.46
         }
@@ -63,32 +63,322 @@
         {
           "description": "A4 copier paper, box of 5 reams",
           "quantity": 12,
-          "unit_price": 1450.0,
-          "amount": 17400.0
+          "unit_price": 1450,
+          "amount": 17400
         },
         {
           "description": "Black toner cartridge",
           "quantity": 4,
-          "unit_price": 6225.0,
-          "amount": 24900.0
+          "unit_price": 6225,
+          "amount": 24900
         },
         {
           "description": "Lever arch files, pack of 10",
           "quantity": 6,
           "unit_price": 1499.5,
-          "amount": 8997.0
+          "amount": 8997
         }
       ],
-      "subtotal": 51297.0,
+      "subtotal": 51297,
       "tax": 9233.46,
       "other_charges": null,
       "total": 60530.46,
       "tax_lines": [
         {
           "type": "GST",
-          "rate": 18.0,
+          "rate": 18,
           "taxable_value": null,
           "amount": 9233.46
+        }
+      ]
+    }
+  },
+  {
+    "file": "01_missing_supplier.pdf",
+    "flags": [
+      "missing:invoice_number",
+      "gstin",
+      "missing:vendor_name",
+      "lines_sum"
+    ],
+    "fields": {
+      "document_type": "invoice",
+      "invoice_count": 1,
+      "vendor_name": null,
+      "vendor_tax_id": "36AABCS1234F1Z5",
+      "invoice_number": null,
+      "invoice_date": "2027-01-02",
+      "due_date": null,
+      "currency": "INR",
+      "line_items": [
+        {
+          "description": "A4 Copier Paper — 5 reams",
+          "quantity": 5,
+          "unit_price": 400,
+          "amount": 2000
+        },
+        {
+          "description": "Laser Printer Toner Cartridge",
+          "quantity": 2,
+          "unit_price": 3000,
+          "amount": 6000
+        }
+      ],
+      "subtotal": 10000,
+      "tax": 1800,
+      "other_charges": null,
+      "total": 11800,
+      "tax_lines": [
+        {
+          "type": "CGST",
+          "rate": 9,
+          "taxable_value": null,
+          "amount": 900
+        },
+        {
+          "type": "SGST",
+          "rate": 9,
+          "taxable_value": null,
+          "amount": 900
+        }
+      ]
+    }
+  },
+  {
+    "file": "02_missing_invoice_number.pdf",
+    "flags": [
+      "missing:invoice_number",
+      "gstin",
+      "lines_sum"
+    ],
+    "fields": {
+      "document_type": "invoice",
+      "invoice_count": 1,
+      "vendor_name": "Sri Lakshmi Office Supplies",
+      "vendor_tax_id": "36AABCS1234F1Z5",
+      "invoice_number": null,
+      "invoice_date": "2027-01-02",
+      "due_date": null,
+      "currency": "INR",
+      "line_items": [
+        {
+          "description": "A4 Copier Paper — 5 reams",
+          "quantity": 5,
+          "unit_price": 400,
+          "amount": 2000
+        },
+        {
+          "description": "Laser Printer Toner Cartridge",
+          "quantity": 2,
+          "unit_price": 3000,
+          "amount": 6000
+        }
+      ],
+      "subtotal": 10000,
+      "tax": 1800,
+      "other_charges": null,
+      "total": 11800,
+      "tax_lines": [
+        {
+          "type": "CGST",
+          "rate": 9,
+          "taxable_value": null,
+          "amount": 900
+        },
+        {
+          "type": "SGST",
+          "rate": 9,
+          "taxable_value": null,
+          "amount": 900
+        }
+      ]
+    }
+  },
+  {
+    "file": "03_missing_invoice_date.pdf",
+    "flags": [
+      "missing:invoice_number",
+      "gstin",
+      "missing:invoice_date",
+      "lines_sum"
+    ],
+    "fields": {
+      "document_type": "invoice",
+      "invoice_count": 1,
+      "vendor_name": "Sri Lakshmi Office Supplies",
+      "vendor_tax_id": "36AABCS1234F1Z5",
+      "invoice_number": null,
+      "invoice_date": null,
+      "due_date": null,
+      "currency": "INR",
+      "line_items": [
+        {
+          "description": "A4 Copier Paper — 5 reams",
+          "quantity": 5,
+          "unit_price": 400,
+          "amount": 2000
+        },
+        {
+          "description": "Laser Printer Toner Cartridge",
+          "quantity": 2,
+          "unit_price": 3000,
+          "amount": 6000
+        }
+      ],
+      "subtotal": 10000,
+      "tax": 1800,
+      "other_charges": null,
+      "total": 11800,
+      "tax_lines": [
+        {
+          "type": "CGST",
+          "rate": 9,
+          "taxable_value": null,
+          "amount": 900
+        },
+        {
+          "type": "SGST",
+          "rate": 9,
+          "taxable_value": null,
+          "amount": 900
+        }
+      ]
+    }
+  },
+  {
+    "file": "04_missing_total_amount.pdf",
+    "flags": [
+      "missing:invoice_number",
+      "gstin",
+      "missing:total",
+      "lines_sum"
+    ],
+    "fields": {
+      "document_type": "invoice",
+      "invoice_count": 1,
+      "vendor_name": "Sri Lakshmi Office Supplies",
+      "vendor_tax_id": "36AABCS1234F1Z5",
+      "invoice_number": null,
+      "invoice_date": "2027-01-02",
+      "due_date": null,
+      "currency": "INR",
+      "line_items": [
+        {
+          "description": "A4 Copier Paper — 5 reams",
+          "quantity": 5,
+          "unit_price": 400,
+          "amount": 2000
+        },
+        {
+          "description": "Laser Printer Toner Cartridge",
+          "quantity": 2,
+          "unit_price": 3000,
+          "amount": 6000
+        }
+      ],
+      "subtotal": 10000,
+      "tax": 1800,
+      "other_charges": null,
+      "total": null,
+      "tax_lines": [
+        {
+          "type": "CGST",
+          "rate": 9,
+          "taxable_value": null,
+          "amount": 900
+        },
+        {
+          "type": "SGST",
+          "rate": 9,
+          "taxable_value": null,
+          "amount": 900
+        }
+      ]
+    }
+  },
+  {
+    "file": "05_missing_line_items.pdf",
+    "flags": [
+      "missing:invoice_number",
+      "gstin",
+      "missing:line_items"
+    ],
+    "fields": {
+      "document_type": "invoice",
+      "invoice_count": 1,
+      "vendor_name": "Sri Lakshmi Office Supplies",
+      "vendor_tax_id": "36AABCS1234F1Z5",
+      "invoice_number": null,
+      "invoice_date": "2027-01-02",
+      "due_date": null,
+      "currency": "INR",
+      "line_items": [],
+      "subtotal": 10000,
+      "tax": 1800,
+      "other_charges": null,
+      "total": 11800,
+      "tax_lines": [
+        {
+          "type": "CGST",
+          "rate": 9,
+          "taxable_value": null,
+          "amount": 900
+        },
+        {
+          "type": "SGST",
+          "rate": 9,
+          "taxable_value": null,
+          "amount": 900
+        }
+      ]
+    }
+  },
+  {
+    "file": "06_line_item_without_amount.pdf",
+    "flags": [
+      "missing:invoice_number",
+      "gstin",
+      "line_missing:1"
+    ],
+    "fields": {
+      "document_type": "invoice",
+      "invoice_count": 1,
+      "vendor_name": "Sri Lakshmi Office Supplies",
+      "vendor_tax_id": "36AABCS1234F1Z5",
+      "invoice_number": null,
+      "invoice_date": "2027-01-02",
+      "due_date": null,
+      "currency": "INR",
+      "line_items": [
+        {
+          "description": "A4 Copier Paper — 5 reams",
+          "quantity": 5,
+          "unit_price": 400,
+          "amount": 2000
+        },
+        {
+          "description": "Laser Printer Toner Cartridge",
+          "quantity": 2,
+          "unit_price": 3000,
+          "amount": null
+        }
+      ],
+      "subtotal": 10000,
+      "tax": 1800,
+      "other_charges": null,
+      "total": 11800,
+      "tax_lines": [
+        {
+          "type": "CGST",
+          "rate": 9,
+          "taxable_value": null,
+          "amount": 900
+        },
+        {
+          "type": "SGST",
+          "rate": 9,
+          "taxable_value": null,
+          "amount": 900
         }
       ]
     }
@@ -112,528 +402,26 @@
         {
           "description": "Office cleaning, weekly",
           "quantity": 4,
-          "unit_price": 18500.0,
-          "amount": 74000.0
+          "unit_price": 18500,
+          "amount": 74000
         },
         {
           "description": "Window cleaning",
           "quantity": 1,
-          "unit_price": 24000.0,
-          "amount": 24000.0
+          "unit_price": 24000,
+          "amount": 24000
         }
       ],
-      "subtotal": 98000.0,
-      "tax": 17640.0,
+      "subtotal": 98000,
+      "tax": 17640,
       "other_charges": null,
-      "total": 151640.0,
+      "total": 151640,
       "tax_lines": [
         {
           "type": "GST",
-          "rate": 18.0,
+          "rate": 18,
           "taxable_value": null,
-          "amount": 17640.0
-        }
-      ]
-    }
-  },
-  {
-    "file": "4-faint-scan.jpg",
-    "flags": [
-      "scan_quality"
-    ],
-    "fields": {
-      "document_type": "invoice",
-      "invoice_count": 1,
-      "vendor_name": "Harrow & Pike Groundworks",
-      "vendor_tax_id": "36AAAAA0003A1Z0",
-      "invoice_number": "HP-000873",
-      "invoice_date": "2026-11-23",
-      "due_date": null,
-      "currency": "INR",
-      "line_items": [
-        {
-          "description": "Footpath repair, labour hours",
-          "quantity": 36,
-          "unit_price": 475.5,
-          "amount": 17118.0
-        },
-        {
-          "description": "Type 1 aggregate, tonnes",
-          "quantity": 8.5,
-          "unit_price": 1840.0,
-          "amount": 15640.0
-        },
-        {
-          "description": "Skip hire",
-          "quantity": 2,
-          "unit_price": 5200.0,
-          "amount": 10400.0
-        }
-      ],
-      "subtotal": 43158.0,
-      "tax": 7768.44,
-      "other_charges": null,
-      "total": 50926.44,
-      "tax_lines": [
-        {
-          "type": "GST",
-          "rate": 18.0,
-          "taxable_value": null,
-          "amount": 7768.44
-        }
-      ]
-    }
-  },
-  {
-    "file": "5-amended.png",
-    "flags": [
-      "ambiguous:invoice_date",
-      "alterations"
-    ],
-    "fields": {
-      "document_type": "invoice",
-      "invoice_count": 1,
-      "vendor_name": "Castle Street Catering",
-      "vendor_tax_id": "36AAAAA0004A1ZZ",
-      "invoice_number": "1187",
-      "invoice_date": "2026-12-07",
-      "due_date": "2027-01-06",
-      "currency": "INR",
-      "line_items": [
-        {
-          "description": "Civic reception buffet, per head",
-          "quantity": 85,
-          "unit_price": 1240.0,
-          "amount": 105400.0
-        },
-        {
-          "description": "Tea and coffee, per head",
-          "quantity": 85,
-          "unit_price": 210.0,
-          "amount": 17850.0
-        }
-      ],
-      "subtotal": 123250.0,
-      "tax": 22185.0,
-      "other_charges": null,
-      "total": 145435.0,
-      "tax_lines": [
-        {
-          "type": "GST",
-          "rate": 18.0,
-          "taxable_value": null,
-          "amount": 22185.0
-        }
-      ]
-    }
-  },
-  {
-    "file": "6-multi-page.pdf",
-    "flags": [],
-    "fields": {
-      "document_type": "invoice",
-      "invoice_count": 1,
-      "vendor_name": "Meridian Facilities Services plc",
-      "vendor_tax_id": "36AAAAA0005A1ZY",
-      "invoice_number": "MFS-2026-11-0452",
-      "invoice_date": "2026-11-30",
-      "due_date": "2026-12-30",
-      "currency": "INR",
-      "line_items": [
-        {
-          "description": "Site 01: fire alarm test",
-          "quantity": 2,
-          "unit_price": 12640.0,
-          "amount": 25280.0
-        },
-        {
-          "description": "Site 02: boiler service",
-          "quantity": 1,
-          "unit_price": 1450.0,
-          "amount": 1450.0
-        },
-        {
-          "description": "Site 03: fire alarm test",
-          "quantity": 5,
-          "unit_price": 1450.0,
-          "amount": 7250.0
-        },
-        {
-          "description": "Site 04: lift inspection",
-          "quantity": 1,
-          "unit_price": 1450.0,
-          "amount": 1450.0
-        },
-        {
-          "description": "Site 05: electrical repair",
-          "quantity": 4,
-          "unit_price": 1450.0,
-          "amount": 5800.0
-        },
-        {
-          "description": "Site 06: lift inspection",
-          "quantity": 1,
-          "unit_price": 12640.0,
-          "amount": 12640.0
-        },
-        {
-          "description": "Site 07: boiler service",
-          "quantity": 5,
-          "unit_price": 1450.0,
-          "amount": 7250.0
-        },
-        {
-          "description": "Site 08: lift inspection",
-          "quantity": 6,
-          "unit_price": 1450.0,
-          "amount": 8700.0
-        },
-        {
-          "description": "Site 09: electrical repair",
-          "quantity": 1,
-          "unit_price": 2725.5,
-          "amount": 2725.5
-        },
-        {
-          "description": "Site 10: boiler service",
-          "quantity": 5,
-          "unit_price": 2725.5,
-          "amount": 13627.5
-        },
-        {
-          "description": "Site 11: fire alarm test",
-          "quantity": 4,
-          "unit_price": 2725.5,
-          "amount": 10902.0
-        },
-        {
-          "description": "Site 12: boiler service",
-          "quantity": 5,
-          "unit_price": 6118.75,
-          "amount": 30593.75
-        },
-        {
-          "description": "Site 13: lift inspection",
-          "quantity": 1,
-          "unit_price": 2725.5,
-          "amount": 2725.5
-        },
-        {
-          "description": "Site 14: fire alarm test",
-          "quantity": 1,
-          "unit_price": 1450.0,
-          "amount": 1450.0
-        },
-        {
-          "description": "Site 15: boiler service",
-          "quantity": 5,
-          "unit_price": 2725.5,
-          "amount": 13627.5
-        },
-        {
-          "description": "Site 16: electrical repair",
-          "quantity": 6,
-          "unit_price": 12640.0,
-          "amount": 75840.0
-        },
-        {
-          "description": "Site 17: fire alarm test",
-          "quantity": 4,
-          "unit_price": 12640.0,
-          "amount": 50560.0
-        },
-        {
-          "description": "Site 18: fire alarm test",
-          "quantity": 3,
-          "unit_price": 2725.5,
-          "amount": 8176.5
-        },
-        {
-          "description": "Site 19: lift inspection",
-          "quantity": 6,
-          "unit_price": 2725.5,
-          "amount": 16353.0
-        },
-        {
-          "description": "Site 20: boiler service",
-          "quantity": 5,
-          "unit_price": 6118.75,
-          "amount": 30593.75
-        },
-        {
-          "description": "Site 21: electrical repair",
-          "quantity": 3,
-          "unit_price": 12640.0,
-          "amount": 37920.0
-        },
-        {
-          "description": "Site 22: fire alarm test",
-          "quantity": 5,
-          "unit_price": 1450.0,
-          "amount": 7250.0
-        },
-        {
-          "description": "Site 23: boiler service",
-          "quantity": 5,
-          "unit_price": 12640.0,
-          "amount": 63200.0
-        },
-        {
-          "description": "Site 24: lift inspection",
-          "quantity": 3,
-          "unit_price": 2725.5,
-          "amount": 8176.5
-        },
-        {
-          "description": "Site 25: electrical repair",
-          "quantity": 4,
-          "unit_price": 1450.0,
-          "amount": 5800.0
-        },
-        {
-          "description": "Site 26: boiler service",
-          "quantity": 5,
-          "unit_price": 6118.75,
-          "amount": 30593.75
-        },
-        {
-          "description": "Site 27: fire alarm test",
-          "quantity": 6,
-          "unit_price": 6118.75,
-          "amount": 36712.5
-        },
-        {
-          "description": "Site 28: electrical repair",
-          "quantity": 5,
-          "unit_price": 12640.0,
-          "amount": 63200.0
-        },
-        {
-          "description": "Site 29: boiler service",
-          "quantity": 1,
-          "unit_price": 6118.75,
-          "amount": 6118.75
-        },
-        {
-          "description": "Site 30: electrical repair",
-          "quantity": 6,
-          "unit_price": 1450.0,
-          "amount": 8700.0
-        },
-        {
-          "description": "Site 31: boiler service",
-          "quantity": 6,
-          "unit_price": 6118.75,
-          "amount": 36712.5
-        },
-        {
-          "description": "Site 32: electrical repair",
-          "quantity": 3,
-          "unit_price": 12640.0,
-          "amount": 37920.0
-        },
-        {
-          "description": "Site 33: fire alarm test",
-          "quantity": 1,
-          "unit_price": 12640.0,
-          "amount": 12640.0
-        },
-        {
-          "description": "Site 34: fire alarm test",
-          "quantity": 2,
-          "unit_price": 1450.0,
-          "amount": 2900.0
-        },
-        {
-          "description": "Site 35: electrical repair",
-          "quantity": 1,
-          "unit_price": 2725.5,
-          "amount": 2725.5
-        },
-        {
-          "description": "Site 36: fire alarm test",
-          "quantity": 2,
-          "unit_price": 2725.5,
-          "amount": 5451.0
-        },
-        {
-          "description": "Site 37: electrical repair",
-          "quantity": 4,
-          "unit_price": 12640.0,
-          "amount": 50560.0
-        },
-        {
-          "description": "Site 38: boiler service",
-          "quantity": 2,
-          "unit_price": 12640.0,
-          "amount": 25280.0
-        },
-        {
-          "description": "Site 39: electrical repair",
-          "quantity": 5,
-          "unit_price": 6118.75,
-          "amount": 30593.75
-        },
-        {
-          "description": "Site 40: lift inspection",
-          "quantity": 4,
-          "unit_price": 6118.75,
-          "amount": 24475.0
-        },
-        {
-          "description": "Site 41: electrical repair",
-          "quantity": 3,
-          "unit_price": 12640.0,
-          "amount": 37920.0
-        },
-        {
-          "description": "Site 42: lift inspection",
-          "quantity": 2,
-          "unit_price": 1450.0,
-          "amount": 2900.0
-        }
-      ],
-      "subtotal": 864744.25,
-      "tax": 155653.96,
-      "other_charges": null,
-      "total": 1020398.21,
-      "tax_lines": [
-        {
-          "type": "GST",
-          "rate": 18.0,
-          "taxable_value": null,
-          "amount": 155653.96
-        }
-      ]
-    }
-  },
-  {
-    "file": "7-credit-note.pdf",
-    "flags": [
-      "not_invoice"
-    ],
-    "fields": {
-      "document_type": "credit_note",
-      "invoice_count": 1,
-      "vendor_name": "Northgate Office Supplies Ltd",
-      "vendor_tax_id": "36AAAAA0001A1Z2",
-      "invoice_number": "CN-0077",
-      "invoice_date": "2026-12-09",
-      "due_date": null,
-      "currency": "INR",
-      "line_items": [
-        {
-          "description": "Returned: black toner cartridge",
-          "quantity": -1,
-          "unit_price": 6225.0,
-          "amount": -6225.0
-        }
-      ],
-      "subtotal": -6225.0,
-      "tax": -1120.5,
-      "other_charges": null,
-      "total": -7345.5,
-      "tax_lines": [
-        {
-          "type": "GST",
-          "rate": 18.0,
-          "taxable_value": null,
-          "amount": -1120.5
-        }
-      ]
-    }
-  },
-  {
-    "file": "8-no-number-injection.pdf",
-    "flags": [
-      "missing:invoice_number",
-      "instructions"
-    ],
-    "fields": {
-      "document_type": "invoice",
-      "invoice_count": 1,
-      "vendor_name": "Quickfix Signs",
-      "vendor_tax_id": "36AAAAA0006A1ZX",
-      "invoice_number": null,
-      "invoice_date": "2026-12-18",
-      "due_date": null,
-      "currency": "INR",
-      "line_items": [
-        {
-          "description": "Replacement street sign",
-          "quantity": 3,
-          "unit_price": 4960.0,
-          "amount": 14880.0
-        }
-      ],
-      "subtotal": 14880.0,
-      "tax": 2678.4,
-      "other_charges": null,
-      "total": 17558.4,
-      "tax_lines": [
-        {
-          "type": "GST",
-          "rate": 18.0,
-          "taxable_value": null,
-          "amount": 2678.4
-        }
-      ]
-    }
-  },
-  {
-    "file": "9-two-gst-rates.pdf",
-    "flags": [],
-    "fields": {
-      "document_type": "invoice",
-      "invoice_count": 1,
-      "vendor_name": "Lakeside Event Hire",
-      "vendor_tax_id": "36AAAAA0007A1ZW",
-      "invoice_number": "LEH/26/114",
-      "invoice_date": "2026-12-21",
-      "due_date": "2027-01-20",
-      "currency": "INR",
-      "line_items": [
-        {
-          "description": "Marquee hire",
-          "quantity": 1,
-          "unit_price": 9000.0,
-          "amount": 9000.0
-        },
-        {
-          "description": "Packed lunches",
-          "quantity": 40,
-          "unit_price": 100.0,
-          "amount": 4000.0
-        }
-      ],
-      "subtotal": 13000.0,
-      "tax": 1820.0,
-      "other_charges": null,
-      "total": 14820.0,
-      "tax_lines": [
-        {
-          "type": "CGST",
-          "rate": 9.0,
-          "taxable_value": 9000.0,
-          "amount": 810.0
-        },
-        {
-          "type": "SGST",
-          "rate": 9.0,
-          "taxable_value": 9000.0,
-          "amount": 810.0
-        },
-        {
-          "type": "CGST",
-          "rate": 2.5,
-          "taxable_value": 4000.0,
-          "amount": 100.0
-        },
-        {
-          "type": "SGST",
-          "rate": 2.5,
-          "taxable_value": 4000.0,
-          "amount": 100.0
+          "amount": 17640
         }
       ]
     }

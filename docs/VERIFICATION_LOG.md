@@ -2,7 +2,29 @@
 
 ## Method
 
-`scripts/make_samples.py` builds nine fictional invoices and an answer key from the same data. `npm run verify` uploads each one through the running app and compares every field. The answer key never comes from the AI. "Passed" means the expected warnings appeared, or that nothing blocked approval when nothing should. The database must be empty first, because a file that is already there is refused.
+`public/samples` holds nine fictional invoices and an answer key, `expected.json`. `npm run verify` uploads each one through the running app and compares every field. The answer key never comes from the AI. "Passed" means the expected warnings appeared, or that nothing blocked approval when nothing should. The database must be empty first, because a file that is already there is refused.
+
+Most samples were replaced on 2 January 2027. Results under "Current samples" are for the files in the folder now. Later sections also used earlier samples. Those no longer in the folder remain in the Git history.
+
+## Current samples
+
+Run through the AI on 2 January 2027, on a local computer, using the production build and an empty database. The backup model (`gemini-3.5-flash-lite`) read all nine, because the main model had reached its free daily limit. `npm test`: 43 tests, all passed.
+
+| File | Result | Fields correct |
+|---|---|---|
+| `1-clean.pdf` | Passed: no warnings, and it was approved | 27/27 |
+| `2-duplicate-rescan.jpg` | Passed: blocked as a duplicate of `1-clean.pdf` | 27/27 |
+| `01_missing_supplier.pdf` | Passed: blocked, vendor missing | 24/24 |
+| `02_missing_invoice_number.pdf` | Passed: blocked, invoice number missing | 23/24 |
+| `03_missing_invoice_date.pdf` | Passed: blocked, invoice date missing | 24/24 |
+| `04_missing_total_amount.pdf` | Passed: blocked, total missing | 23/24 |
+| `05_missing_line_items.pdf` | Passed: blocked, no line items | 16/16 |
+| `06_line_item_without_amount.pdf` | Passed: blocked, line 2 has no amount | 23/24 |
+| `3-wrong-total.pdf` | Passed: blocked, sums do not match, and the words differ from the total | 23/23 |
+
+- **Due date:** on files 02, 04 and 06 the AI worked out 17 January 2027 from "Net 15 days". No due date is printed, so the answer key counts this as wrong. The app asked the clerk to check it on all three. In an earlier run the same day it did not ask on 02.
+- **Other faults in files 01 to 06:** none has an invoice number, and the GSTIN has a wrong check digit. Where both items have amounts, they add up to ₹8,000.00, not the printed ₹10,000.00. The app flagged all of these.
+- **Not covered by these nine:** poor scans, credit notes and several GST rates. The earlier samples below covered them.
 
 ## Version 2
 
