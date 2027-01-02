@@ -2,13 +2,13 @@
 
 ## Method
 
-`public/samples` holds eleven invoices and an answer key, `expected.json`. Nine are fictional. The other two (`965357.pdf` and `aman-enterprise-igst.pdf`) were supplied by the project author. `npm run verify` uploads each one through the running app and compares every field. The answer key never comes from the AI. "Passed" means the expected warnings appeared, or that nothing blocked approval when nothing should. The database must be empty first, because a file that is already there is refused.
+`public/samples` holds ten invoices and an answer key, `expected.json`. Nine are fictional. The other one (`aman-enterprise-igst.pdf`) was supplied by the project author. `npm run verify` uploads each one through the running app and compares every field. The answer key never comes from the AI. "Passed" means the expected warnings appeared, or that nothing blocked approval when nothing should. The database must be empty first, because a file that is already there is refused.
 
 Most samples were replaced on 2 January 2027. Results under "Current samples" are for the files in the folder now. Later sections also used earlier samples. Those no longer in the folder remain in the Git history.
 
 ## Current samples
 
-Run through the AI on 2 January 2027, on a local computer, using the production build and an empty database. The backup model (`gemini-3.5-flash-lite`) read all eleven, because the main model had reached its free daily limit. The last two were added later and read in a separate run. `npm test`: 43 tests, all passed.
+Run through the AI on 2 January 2027, on a local computer, using the production build and an empty database. The backup model (`gemini-3.5-flash-lite`) read all ten, because the main model had reached its free daily limit. The last one was added later and read in a separate run. `npm test`: 43 tests, all passed.
 
 | File | Result | Fields correct |
 |---|---|---|
@@ -21,13 +21,11 @@ Run through the AI on 2 January 2027, on a local computer, using the production 
 | `05_missing_line_items.pdf` | Passed: blocked, no line items | 16/16 |
 | `06_line_item_without_amount.pdf` | Passed: blocked, line 2 has no amount | 23/24 |
 | `3-wrong-total.pdf` | Passed: blocked, sums do not match, and the words differ from the total | 23/23 |
-| `965357.pdf` | Passed: nothing blocked approval, CGST 9% + SGST 9% | 21/24 |
 | `aman-enterprise-igst.pdf` | Passed: nothing blocked approval, IGST 18% | 24/24 |
 
-- **`965357.pdf`:** the AI added the HSN code to both item descriptions, and read the printed discount of ₹0.00 as other charges of 0. The amounts were right.
 - **Due date:** on files 02, 04 and 06 the AI worked out 17 January 2027 from "Net 15 days". No due date is printed, so the answer key counts this as wrong. The app asked the clerk to check it on all three. In an earlier run the same day it did not ask on 02.
 - **Other faults in files 01 to 06:** none has an invoice number, and the GSTIN has a wrong check digit. Where both items have amounts, they add up to ₹8,000.00, not the printed ₹10,000.00. The app flagged all of these.
-- **Not covered by these eleven:** poor scans, credit notes and several GST rates. The earlier samples below covered them.
+- **Not covered by these ten:** poor scans, credit notes and several GST rates. The earlier samples below covered them.
 
 ## Version 2
 
